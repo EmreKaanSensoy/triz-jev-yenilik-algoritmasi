@@ -1,0 +1,14 @@
+# Sırlar asla repoya girmez
+.env
+.env.*
+*.key
+secrets.yml
+# Ruby / araçlar
+.bundle/
+vendor/bundle/
+tmp/
+*.gem
+.DS_Store
+
+# Ders kaydı/dökümü: özel toplantı içeriği barındırır, public repoya girmez
+*.pdf
