@@ -47,7 +47,10 @@ module Yenilik
       average = (cards.sum(&:calibration) / cards.size).round(1)
       @output.puts
       @output.puts colorize("  Toplam ceza: #{total}   Ortalama isabet: #{average}%", :bold)
-      @output.puts colorize("  Genel seviye: #{Scoring.level_for(total / cards.size).title}", :cyan)
+      average_penalty = total / cards.size
+      @output.puts colorize(
+        "  Genel seviye: #{Scoring.level_for(average_penalty).title}  "         "(tur başına ortalama #{average_penalty} ceza)", :cyan
+      )
       line
     end
 
