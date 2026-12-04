@@ -5,6 +5,11 @@
 İki karar modeli sağlayıcısı desteklenir: **Gemini Decision 1** (ücretsiz katman, kredi
 kartı gerekmez) ve **TypeSafe Jev** (OpenRouter Decisions API, kredi gerekir).
 
+> **Doğrulama durumu:** Gemini Decision 1 yolu canlı olarak koşulmuş ve doğrulanmıştır
+> (bkz. [§4 örnek terminal çıktısı](#4-örnek-terminal-çıktısı) — gerçek bir koşudur).
+> TypeSafe Jev yolu, OpenRouter'ın yayınlanmış Decisions API şemasına göre yazılmış ve
+> şema uyumu birim testlerle doğrulanmıştır; kredi gerektirdiği için canlı koşulmamıştır.
+
 Ders: YZM-A615 Yapay Zekâ Ajanları ve Çok Modlu Sistemler · Ödev 9
 Ruby 3.4 · yalnızca standart kütüphane (`net/http`, `uri`, `json`, `minitest`)
 
@@ -236,14 +241,14 @@ Her seçenek kümesinde **`none` (other/hiçbiri)** vardır.
 
 ## 4. Örnek terminal çıktısı
 
-`ruby yenilik.rb --senaryo=ai_team --tur=1` (aşağıdaki çıktı `--offline --renksiz`
-ile alınmıştır; gerçek modelle `ms` değerleri ağ ölçümünü, DEMO satırı ise
-kaybolur):
+Aşağıdaki çıktı **gerçek bir koşudur**: `gemini-decision-1` ile canlı alınmıştır,
+olasılıklar ve `ms` değerleri ölçülen gerçek değerlerdir (`--renksiz` ile renkler
+kapatılmıştır).
 
 ```text
 ==============================================================================
   YAZILIM MÜHENDİSLİĞİ İÇİN YENİLİK ALGORİTMASI
-  TRIZ (Altshuller) x System 1 Karar Modeli (TypeSafe Jev) — Ödev 9
+  TRIZ (Altshuller) x System 1 Karar Modeli (Jev / Gemini Decision) — Ödev 9
 ==============================================================================
 
 ADIM 1 — Niyet / Problem Girişi
@@ -253,7 +258,6 @@ ADIM 1 — Niyet / Problem Girişi
 Yaşadığın yazılım mühendisliği problemini kendi cümlenle yaz:
   Örnek: "AI ile günde 10.000 satır kod üretiyoruz, code review darboğaz oldu."
 > AI ile gunde 10.000 satir kod uretiyoruz, code review darbogaz oldu
-
 ADIM 2 — İyileştirilecek Problemi Seç
 -------------------------------------
 
@@ -266,7 +270,6 @@ Bu niyette asıl iyileştirmek istediğin problem hangisi?
   [5] Otomasyon seviyesi düşük, manuel adımlar var  (TRIZ #38 Otomasyon seviyesi)
   [6] Hiçbiri / başka bir problem (other · none) — seçenek kümesi yetersiz
 Seçimin (1-6) > 1
-
 ADIM 3 — Çelişki: Bu Problemi Çözerken Ne Bozulur?
 --------------------------------------------------
   TRIZ'in çekirdeği: bir parametreyi iyileştirirken başkasını bozarsın.
@@ -281,7 +284,6 @@ Bunu çözerken ne bozulur / negatif etkilenir?
   [5] Ölçme ve kök neden analizi çok zor  (TRIZ #37 Kontrol ve ölçmenin karmaşıklığı)
   [6] Hiçbiri / başka bir problem (other · none) — seçenek kümesi yetersiz
 Seçimin (1-6) > 1
-
 ADIM 3 (devam) — TRIZ Çözüm Adayı Seç
 -------------------------------------
   Çelişki hücresi: #25 Zaman kaybı iyileşirken #28 Ölçüm doğruluğu bozuluyor.
@@ -295,62 +297,63 @@ Bu çelişkiyi aşmak için hangi TRIZ ilkesini uygularsın?
   [4] Hibrit mimari (System 1 + System 2 birlikte)  (TRIZ İlke #40: Kompozit malzemeler)
   [5] Hiçbiri / matris dışı çözüm (other · none) — insan incelemesi gerekir
 Seçimin (1-5) > 2
+  Kıyas ölçümü: aynı problem generative bir LLM'e soruluyor (yalnızca süre ölçülür)...
 
 ==============================================================================
            KARNE — Yazılım Mühendisliği için Yenilik Algoritması
 ==============================================================================
   Senaryo   : AI Destekli Yazılım Ekibi — Günde 10.000 satır kod üreten ajan destekli ekip
   Niyet     : AI ile gunde 10.000 satir kod uretiyoruz, code review darbo…
-  Karar modeli: TypeSafe Jev (typesafe/jev-1.13)
+  Karar modeli: Gemini Decision (gemini-decision-1)
   Aciliyet  : Üretimi ve geliri şu an bloke ediyor
   Matris    : Matris satırı senin seçimlerinle açıldı. Hücre matriste tanımlı.
 
   ADIM BAZLI KARŞILAŞTIRMA
   ----------------------------------------------------------------------------
-  Adım 2 (Problem): Model %86 Kod inceleme (code review) darboğazı (2. güçlü: %5 Teknik borç ve mimari karmaşıklık) dedi.
-        Sen %86 olasılıklı Kod inceleme (code review) darboğazı dedin → 0 ceza puanı — isabet  [243 ms]
-  Adım 3 (Çelişki): Model %36 Karar/sınıflandırma doğruluğu yetersiz (2. güçlü: %21 Güvenlik açığı ve veri sızma riski) dedi.
-        Sen %36 olasılıklı Karar/sınıflandırma doğruluğu yetersiz dedin → 0 ceza puanı — isabet  [198 ms]
-  Adım 4 (Çözüm): Model %36 Kural tabanlı mantık yerine System 1 karar mo… (2. güçlü: %36 Kademeli doğrulama, örnekleme, yaklaşık cevap) dedi.
-        Sen %36 olasılıklı Kural tabanlı mantık yerine System 1 karar mo… dedin → 0 ceza puanı — isabet  [221 ms]
+  Adım 2 (Problem): Model %98 Kod inceleme (code review) darboğazı (2. güçlü: %1 Hiçbiri / başka bir problem (other · none) — …) dedi.
+        Sen %98 olasılıklı Kod inceleme (code review) darboğazı dedin → 0 ceza puanı — isabet  [460 ms]
+  Adım 3 (Çelişki): Model %29 Güvenlik açığı ve veri sızma riski (2. güçlü: %27 Karar/sınıflandırma doğruluğu yetersiz) dedi.
+        Sen %27 olasılıklı Karar/sınıflandırma doğruluğu yetersiz dedin → 1 ceza puanı  [446 ms]
+  Adım 4 (Çözüm): Model %28 Hibrit mimari (System 1 + System 2 birlikte) (2. güçlü: %27 Kademeli doğrulama, örnekleme, yaklaşık cevap) dedi.
+        Sen %19 olasılıklı Kural tabanlı mantık yerine System 1 karar mo… dedin → 1 ceza puanı  [569 ms]
   ----------------------------------------------------------------------------
-  TOPLAM                                                   CEZA: 0
+  TOPLAM                                                   CEZA: 2
 
   ÖLÇÜM — Refleks Hızı (System 1)
-  Karar süreleri : 243 / 198 / 221 ms
-  Ortalama       : 221 ms  (en hızlı 198 ms, en yavaş 243 ms)
-  Toplam         : 662 ms (0.66 sn) — 3 karar için
-  Kıyas notu     : derste ölçülen generative yanıt ~10 sn; Jev için yayınlanan aralık 70–500 ms.
-  (Canlı kıyas için: ruby yenilik.rb --llm-kiyas)
+  Karar süreleri : 460 / 446 / 569 ms
+  Ortalama       : 492 ms  (en hızlı 446 ms, en yavaş 569 ms)
+  Toplam         : 1475 ms (1.48 sn) — 3 karar için
+  Generative LLM : 9520 ms (gemini-flash-lite-latest) — tek yanıt, metin üretti
+  → System 1 karar modeli, System 2 metin üretimine göre yaklaşık 19.4 kat hızlı.
 
   SONUÇ
-  Ortalama isabet : 52.8%
-  Ceza puanı      : 0
+  Ortalama isabet : 47.8%
+  Ceza puanı      : 2
   Seviye          : USTA — İcazet
   Refleksin modelin kalibrasyonuyla örtüştü. Kararı imzalayabilirsin.
-
-  ROZETLER
-   * İCAZET — üç adımda da sıfır ceza
-   * REFLEKS — her karar 500 ms altında döndü
-   * ÇELİŞKİ AVCISI — bozulan problemi model gibi okudun
-   * MATRİS USTASI — TRIZ çözüm adayında modelle buluştun
 ==============================================================================
 ```
 
-> **Not — yukarıdaki `ms` değerleri hakkında:** çıktının akış ve karne biçimi
-> `--offline` ile alınmış gerçek bir koşudur; `ms` sütunu ise gerçek modelden
-> beklenen aralığı göstermek için yazılmıştır (DEMO motorunda süreler yerel hesap
-> süresidir ve 0 ms çıkar, karne bunu ayrıca uyarır). Gerçek anahtarla koşulduğunda
-> bu sayılar ölçülen ağ süreleridir.
+### Bu koşudan okunacaklar
 
-`--llm-kiyas` ile aynı anahtarın generative modeli çağrılır (Gemini anahtarıyla
-`gemini-2.5-flash`, bulunamazsa ListModels'tan üretim yapabilen ilk model) ve
-ölçüm bölümü şu satırı da basar:
+**Kıyas:** 3 tipli karar toplam **1.475 ms** (ortalama 492 ms); aynı problem için
+**tek bir generative yanıt 9.520 ms**. Karar modeli bu koşuda **19,4 kat** hızlı — ve
+hiç metin üretmediği için ayrıştırılacak (parse edilecek) bir çıktı da yoktur.
+`--llm-kiyas`, karar modeliyle **aynı ücretsiz anahtarın** generative modelini çağırır
+(`gemini-flash-lite-latest`; o model erişilemezse ListModels'tan metin üretebilen bir
+modele kendi düşer).
 
-```text
-  Generative LLM : 8400 ms (gemini-2.5-flash) — tek yanıt, metin üretti
-  → System 1 karar modeli, System 2 metin üretimine göre yaklaşık 38.0 kat hızlı.
-```
+**Ölçüm hakkında dürüst not:** 446–569 ms değerleri Türkiye'den yapılan çağrıların
+**ağ gidiş-dönüş süresini de içerir**; Google'ın yayınladığı 150–250 ms uçtan uca
+rakamı daha yakın bir konumdan alınmıştır. Bu koşuda en yavaş karar 569 ms olduğu için
+`REFLEKS` rozeti (her karar < 500 ms) kazanılmamıştır. Eşiği esnetip rozeti
+kolaylaştırmak yerine ölçülen değeri olduğu gibi bıraktık — ölçü, ölçüdür.
+
+**Kalibrasyon okuması:** Adım 2'de model **%98** ile çok keskin; problem tanımı niyet
+metninden net okunuyor. Adım 3 ve 4'te ise dağılım yayvan (%29 / %27 / %28 / %27) —
+model "bu çelişkide birden fazla aday neredeyse eşit güçte" diyor. Karne bunu
+cezalandırmıyor: yayvan dağılımda ikinci adayı seçmenin cezası 1 puan, keskin
+dağılımda ise 8–10 puana çıkar. Ceza, modelin ne kadar emin olduğuna göre ölçeklenir.
 
 ---
 
@@ -420,7 +423,7 @@ ruby test/run_all.rb
 ```
 
 ```text
-93 runs, 1799 assertions, 0 failures, 0 errors, 0 skips
+95 runs, 1801 assertions, 0 failures, 0 errors, 0 skips
 ```
 
 Testlerin tamamı **ağsızdır**: `Net::HTTP` yerine `FakeHttp`/`FakeResponse` verilir,

@@ -16,7 +16,7 @@ class TestGeminiLlmBaseline < Minitest::Test
 
     assert_equal 1200, measurement.characters
     assert_operator measurement.latency_ms, :>=, 0
-    assert_equal "gemini-2.5-flash", measurement.model
+    assert_equal "gemini-flash-lite-latest", measurement.model
   end
 
   def test_istek_generatecontent_semasina_uyar
@@ -44,6 +44,40 @@ class TestGeminiLlmBaseline < Minitest::Test
 
     assert_equal "gemini-3-flash", measurement.model
     assert_equal 3, http.requests.size
+  end
+
+  # Gerçek ListModels çıktısında ilk generateContent modeli bir TTS modeli
+  # çıkabiliyor; kıyas için metin üretmeyen modeller atlanmalı.
+  def test_metin_uretmeyen_modeller_atlanir
+    not_found = FakeResponse.new(body: "{}", code: "404", success: false)
+    models = FakeResponse.new(
+      body: JSON.generate(models: [
+        { name: "models/gemini-2.5-flash-preview-tts", supportedGenerationMethods: %w[generateContent] },
+        { name: "models/text-embedding-004", supportedGenerationMethods: %w[generateContent] },
+        { name: "models/gemini-flash-lite-latest", supportedGenerationMethods: %w[generateContent] }
+      ])
+    )
+    http = FakeHttp.new([not_found, models, generate_response])
+
+    measurement = Yenilik::GeminiLlmBaseline.new(api_key: "k", http: http).measure("problem?")
+
+    assert_equal "gemini-flash-lite-latest", measurement.model
+  end
+
+  def test_kararli_takma_ad_tek_surumlu_modele_tercih_edilir
+    not_found = FakeResponse.new(body: "{}", code: "404", success: false)
+    models = FakeResponse.new(
+      body: JSON.generate(models: [
+        { name: "models/gemini-3.5-pro-exp-0921", supportedGenerationMethods: %w[generateContent] },
+        { name: "models/gemini-flash-latest", supportedGenerationMethods: %w[generateContent] },
+        { name: "models/gemini-flash-lite-latest", supportedGenerationMethods: %w[generateContent] }
+      ])
+    )
+    http = FakeHttp.new([not_found, models, generate_response])
+
+    measurement = Yenilik::GeminiLlmBaseline.new(api_key: "k", http: http).measure("problem?")
+
+    assert_equal "gemini-flash-lite-latest", measurement.model
   end
 
   def test_karar_modeli_kiyas_icin_secilmez

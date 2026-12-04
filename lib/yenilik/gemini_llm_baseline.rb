@@ -12,7 +12,20 @@ module Yenilik
   # metin üretme hızı" kıyasını canlı sayılarla göstermektir.
   class GeminiLlmBaseline
     BASE = "https://generativelanguage.googleapis.com/v1beta"
-    DEFAULT_MODEL = "gemini-2.5-flash"
+    # "-latest" takma adı kullanılır: tek tek sürümler emekliye ayrıldığında
+    # (ör. gemini-2.5-flash "no longer available to new users" döndü) kırılmasın.
+    DEFAULT_MODEL = "gemini-flash-lite-latest"
+    # Metin üretmeyen modeller kıyas için uygun değildir (ses, görsel, gömme...).
+    NON_TEXT = /tts|embedding|aqa|image|imagen|veo|audio|live|decision|vision/i
+    # Tercih sırası: kararlı takma adlar, sonra hafif modeller.
+    PREFERENCES = [
+      /\Agemini-flash-lite-latest\z/,
+      /\Agemini-flash-latest\z/,
+      /flash-lite/,
+      /flash/,
+      /\Agemini-pro-latest\z/,
+      /pro/
+    ].freeze
     API_KEY_ENV = "GEMINI_API_KEY"
     OPEN_TIMEOUT = 10
     READ_TIMEOUT = 60
@@ -61,25 +74,40 @@ module Yenilik
       nil
     end
 
-    # ListModels: generateContent destekleyen ilk modeli bulur.
+    # ListModels: metin üretebilen modeller arasından tercih sırasına göre seçer.
     def discover_model
-      uri = URI.parse("#{@base}/models")
+      names = text_model_names
+      return nil if names.empty?
+
+      PREFERENCES.each do |pattern|
+        match = names.find { |name| name.match?(pattern) }
+        return match if match
+      end
+
+      names.first
+    end
+
+    def text_model_names
+      uri = URI.parse("#{@base}/models?pageSize=200")
       request = Net::HTTP::Get.new(uri)
       request["x-goog-api-key"] = @api_key
 
       response = perform(uri, request)
-      return nil unless response.is_a?(Net::HTTPSuccess)
+      return [] unless response.is_a?(Net::HTTPSuccess)
 
       models = JSON.parse(response.body.to_s)["models"]
-      return nil unless models.is_a?(Array)
+      return [] unless models.is_a?(Array)
 
-      found = models.find do |entry|
-        Array(entry["supportedGenerationMethods"]).include?("generateContent") &&
-          !entry["name"].to_s.include?("decision")
+      models.filter_map do |entry|
+        next unless Array(entry["supportedGenerationMethods"]).include?("generateContent")
+
+        name = entry["name"].to_s.delete_prefix("models/")
+        next if name.empty? || name.match?(NON_TEXT)
+
+        name
       end
-      found&.fetch("name", nil)&.delete_prefix("models/")
     rescue JSON::ParserError, DecisionError
-      nil
+      []
     end
 
     def perform(uri, request)
