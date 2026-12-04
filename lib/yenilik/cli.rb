@@ -6,6 +6,8 @@ module Yenilik
     USAGE = <<~TEXT
       Kullanım: ruby yenilik.rb [seçenekler]
 
+        --saglayici=AD   Karar modeli sağlayıcısı: gemini (ücretsiz katman) veya jev.
+                         Verilmezse tanımlı olan API anahtarına göre seçilir.
         --offline        Gerçek karar modeli yerine yerel DEMO motorunu kullanır
                          (ağsız deneme ve test içindir; karnede DEMO olarak etiketlenir).
         --llm-kiyas      Aynı problemi generative bir LLM'e sorup süresini ölçer
@@ -13,16 +15,23 @@ module Yenilik
         --senaryo=ANAHTAR  Senaryoyu doğrudan seç: #{Catalog::SCENARIOS.map(&:key).join(", ")}
         --tur=N          N tur üst üste oynar (varsayılan: her turdan sonra sorar).
         --renksiz        ANSI renklerini kapatır (NO_COLOR da çalışır).
-        --model=ID       Karar modeli kimliği (varsayılan: #{DecisionClient::DEFAULT_MODEL}).
+        --model=ID       Karar modeli kimliği (varsayılanlar:
+                         #{GeminiDecisionClient::DEFAULT_MODEL} / #{DecisionClient::DEFAULT_MODEL}).
         -h, --help       Bu yardımı gösterir.
 
-      Ortam değişkeni:
-        OPENROUTER_API_KEY   Zorunlu (--offline hariç). Anahtar koda gömülmez.
-        JEV_MODEL            Karar modeli kimliğini ezer.
-        LLM_BASELINE_MODEL   Kıyas için generative model kimliği.
+      Ortam değişkenleri (anahtarlar koda gömülmez, yalnızca ENV'den okunur):
+        GEMINI_API_KEY         Gemini Decision 1 — ÜCRETSİZ katman.
+                               Anahtar: https://aistudio.google.com/apikey
+        OPENROUTER_API_KEY     TypeSafe Jev (OpenRouter Decisions API) — kredi gerekir.
+        GEMINI_DECISION_MODEL  Gemini karar modeli kimliğini ezer.
+        JEV_MODEL              Jev karar modeli kimliğini ezer.
+        LLM_BASELINE_MODEL     Kıyas için generative model kimliği.
+
+      En az biri (--offline hariç) tanımlı olmalıdır.
     TEXT
 
-    Options = Data.define(:offline, :llm_baseline, :scenario_key, :rounds, :color, :model, :help)
+    Options = Data.define(:offline, :llm_baseline, :scenario_key, :rounds, :color, :model,
+                          :provider, :help)
 
     def self.run(argv, input: $stdin, output: $stdout)
       new(argv, input: input, output: output).run
@@ -82,6 +91,7 @@ module Yenilik
         rounds: rounds,
         color: color,
         model: value_of(argv, "--model"),
+        provider: value_of(argv, "--saglayici")&.downcase,
         help: help
       )
     end
@@ -94,7 +104,7 @@ module Yenilik
     def banner(prompt)
       prompt.say prompt.bold("=" * 78)
       prompt.say prompt.bold("  YAZILIM MÜHENDİSLİĞİ İÇİN YENİLİK ALGORİTMASI")
-      prompt.say "  TRIZ (Altshuller) x System 1 Karar Modeli (TypeSafe Jev) — Ödev 9"
+      prompt.say "  TRIZ (Altshuller) x System 1 Karar Modeli (Jev / Gemini Decision) — Ödev 9"
       prompt.say prompt.bold("=" * 78)
     end
 
@@ -103,16 +113,51 @@ module Yenilik
     def build_engine(prompt)
       return OfflineEngine.new if @options.offline
 
-      DecisionClient.new(model: @options.model)
+      case resolve_provider
+      when :gemini then GeminiDecisionClient.new(model: @options.model)
+      when :jev then DecisionClient.new(model: @options.model)
+      else
+        report_missing_keys(prompt)
+        nil
+      end
     rescue MissingApiKey => e
       prompt.say
       prompt.say "HATA: #{e.message}"
-      prompt.say
-      prompt.say "  PowerShell : $env:OPENROUTER_API_KEY=\"sk-or-...\""
-      prompt.say "  bash/zsh   : export OPENROUTER_API_KEY=\"sk-or-...\""
       nil
     end
 
+    # Açıkça --saglayici verildiyse o; yoksa tanımlı anahtara göre.
+    # İkisi de tanımlıysa ücretsiz katman (gemini) tercih edilir.
+    def resolve_provider
+      case @options.provider
+      when "gemini", "google" then :gemini
+      when "jev", "typesafe", "openrouter" then :jev
+      else
+        return :gemini if GeminiDecisionClient.api_key_present?
+        return :jev if DecisionClient.api_key_present?
+
+        nil
+      end
+    end
+
+    def report_missing_keys(prompt)
+      prompt.say
+      prompt.say "HATA: Karar modeli için API anahtarı bulunamadı."
+      prompt.say
+      prompt.say "  1) ÜCRETSİZ seçenek — Gemini Decision 1 (kredi kartı gerekmez):"
+      prompt.say "     Anahtarı al: https://aistudio.google.com/apikey"
+      prompt.say "     PowerShell : $env:GEMINI_API_KEY=\"...\""
+      prompt.say "     bash/zsh   : export GEMINI_API_KEY=\"...\""
+      prompt.say
+      prompt.say "  2) TypeSafe Jev (OpenRouter, kredi gerekir):"
+      prompt.say "     PowerShell : $env:OPENROUTER_API_KEY=\"sk-or-...\""
+      prompt.say "     bash/zsh   : export OPENROUTER_API_KEY=\"sk-or-...\""
+      prompt.say
+      prompt.say "  Ağsız DEMO için: ruby yenilik.rb --offline"
+    end
+
+    # Kıyas ölçümü, karar modeliyle aynı sağlayıcının generative modelini kullanır:
+    # böylece tek bir ücretsiz anahtarla hem System 1 hem System 2 ölçülebilir.
     def build_llm_baseline(prompt)
       return nil unless @options.llm_baseline
 
@@ -121,9 +166,12 @@ module Yenilik
         return nil
       end
 
-      LlmBaseline.new
+      case resolve_provider
+      when :gemini then GeminiLlmBaseline.new
+      when :jev then LlmBaseline.new
+      end
     rescue KeyError
-      prompt.say prompt.dim("  (Kıyas için OPENROUTER_API_KEY gerekli; kıyas atlandı.)")
+      prompt.say prompt.dim("  (Kıyas için API anahtarı gerekli; kıyas atlandı.)")
       nil
     end
 

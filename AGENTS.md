@@ -10,7 +10,8 @@ Eksen: TRIZ (Altshuller) x System 1 Karar Modeli (TypeSafe Jev)
 ## Çalıştırma ve test komutları
 
 ```bash
-ruby yenilik.rb                  # gerçek karar modeliyle (OPENROUTER_API_KEY gerekir)
+ruby yenilik.rb                  # gerçek karar modeliyle (GEMINI_API_KEY veya OPENROUTER_API_KEY)
+ruby yenilik.rb --saglayici=jev  # sağlayıcıyı zorla (gemini | jev)
 ruby yenilik.rb --offline        # ağsız DEMO motoruyla (gerçek karar modeli DEĞİL)
 ruby yenilik.rb --llm-kiyas      # karnede canlı System 1 / System 2 hız kıyası
 ruby yenilik.rb --help           # tüm seçenekler
@@ -28,15 +29,20 @@ bağımlılık** (TRIZ #30) üretir, bu ödevde o bedel ödenmez.
 ## Sır yönetimi — ihlali tek başına projeyi sıfırlar
 
 * API anahtarı **asla** koda, teste, sabit bir dosyaya veya git geçmişine yazılmaz.
-* Anahtar tek yerden okunur: `ENV.fetch("OPENROUTER_API_KEY")` (`lib/yenilik/decision_client.rb`).
+* Her sağlayıcının anahtarı tek yerden okunur:
+  `ENV.fetch("GEMINI_API_KEY")` (`lib/yenilik/gemini_decision_client.rb`),
+  `ENV.fetch("OPENROUTER_API_KEY")` (`lib/yenilik/decision_client.rb`).
+* Ücretsiz katman (Gemini) varsayılan tercihtir; ödev için kimseden para harcaması istenmez.
 * Anahtar yokken program **sessizce demoya düşmez**; durur ve nasıl tanımlanacağını söyler.
 * `.env` ve `*.key` `.gitignore` içindedir. Commit öncesi `git diff` ile `sk-or-` araması yapılır.
 
 ```powershell
-$env:OPENROUTER_API_KEY="sk-or-..."   # PowerShell
+$env:GEMINI_API_KEY="..."             # ücretsiz: https://aistudio.google.com/apikey
+$env:OPENROUTER_API_KEY="sk-or-..."   # TypeSafe Jev (kredi gerekir)
 ```
 ```bash
-export OPENROUTER_API_KEY="sk-or-..." # bash/zsh
+export GEMINI_API_KEY="..."
+export OPENROUTER_API_KEY="sk-or-..."
 ```
 
 ## Ruby disiplini (16 Kasım'dan beri işlenen alışkanlıklar)
@@ -62,7 +68,8 @@ export OPENROUTER_API_KEY="sk-or-..." # bash/zsh
 |---|---|
 | `yenilik.rb` | Yalnızca giriş noktası; iş mantığı barındırmaz. |
 | `lib/yenilik/catalog.rb` | TRIZ 39 parametre, 40 ilke, problem havuzu, çelişki matrisi, senaryolar. Saf veri + saf fonksiyon. |
-| `lib/yenilik/decision_client.rb` | OpenRouter Decisions API (System 1). Tek HTTP sınırı. |
+| `lib/yenilik/decision_client.rb` | TypeSafe Jev — OpenRouter Decisions API (System 1). |
+| `lib/yenilik/gemini_decision_client.rb` | Gemini Decision 1 — Gemini Decisions API (System 1, ücretsiz katman). |
 | `lib/yenilik/offline_engine.rb` | Ağsız DEMO motoru. **Gerçek karar modeli değildir.** |
 | `lib/yenilik/llm_baseline.rb` | Opsiyonel System 2 (generative) **süre** ölçümü. Kararı etkilemez. |
 | `lib/yenilik/scoring.rb` | Ceza puanı, kalibrasyon, seviye, rozet. Saf fonksiyonlar — testin kalbi. |
@@ -72,6 +79,9 @@ export OPENROUTER_API_KEY="sk-or-..." # bash/zsh
 
 ### Değiştirilemez davranışlar
 
+0. **Sağlayıcılar aynı arayüzü sunar:** `name`, `model`, `offline?`, `choose`,
+   `choose_with_severity`. Yeni bir sağlayıcı eklenirse bu beşini uygular ve
+   `Choice` döndürür; `Game` ve `Scoring` sağlayıcıyı bilmez.
 1. **Karar modeli metin üretmez.** Yalnızca kapalı seçenek kümesinden seçer ve her
    aday için olasılık döndürür. Serbest metin üreten bir çağrı karar yolunda kullanılmaz.
    (`LlmBaseline` istisnadır ve yalnızca süre ölçer; çıktısı okunmaz, karara girmez.)

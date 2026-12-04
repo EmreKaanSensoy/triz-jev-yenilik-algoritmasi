@@ -1,6 +1,9 @@
 # Yazılım Mühendisliği için Yenilik Algoritması
 
-**TRIZ (Altshuller) x System 1 Karar Modeli (TypeSafe Jev) — terminalde oynanan bir yenilik algoritması**
+**TRIZ (Altshuller) x System 1 Karar Modeli — terminalde oynanan bir yenilik algoritması**
+
+İki karar modeli sağlayıcısı desteklenir: **Gemini Decision 1** (ücretsiz katman, kredi
+kartı gerekmez) ve **TypeSafe Jev** (OpenRouter Decisions API, kredi gerekir).
 
 Ders: YZM-A615 Yapay Zekâ Ajanları ve Çok Modlu Sistemler · Ödev 9
 Ruby 3.4 · yalnızca standart kütüphane (`net/http`, `uri`, `json`, `minitest`)
@@ -20,7 +23,20 @@ ruby -v                      # 3.4 beklenir (.ruby-version)
 git clone <repo-url> && cd <repo>
 ```
 
-API anahtarı **koda gömülmez**, ortam değişkeninden okunur:
+API anahtarı **koda gömülmez**, ortam değişkeninden okunur. İki seçenekten biri yeterli:
+
+**Seçenek 1 — Gemini Decision 1 (ÜCRETSİZ, önerilen):** anahtarı
+[aistudio.google.com/apikey](https://aistudio.google.com/apikey) adresinden alırsın;
+faturalandırma hesabı gerekmez.
+
+```powershell
+$env:GEMINI_API_KEY="..."               # PowerShell
+```
+```bash
+export GEMINI_API_KEY="..."             # bash/zsh
+```
+
+**Seçenek 2 — TypeSafe Jev (OpenRouter, kredi gerekir):**
 
 ```powershell
 $env:OPENROUTER_API_KEY="sk-or-..."     # PowerShell
@@ -28,6 +44,8 @@ $env:OPENROUTER_API_KEY="sk-or-..."     # PowerShell
 ```bash
 export OPENROUTER_API_KEY="sk-or-..."   # bash/zsh
 ```
+
+İkisi de tanımlıysa ücretsiz katman (Gemini) seçilir; `--saglayici=jev` ile zorlayabilirsin.
 
 ```bash
 ruby yenilik.rb                 # gerçek karar modeliyle (TypeSafe Jev)
@@ -39,11 +57,28 @@ ruby yenilik.rb --help
 ruby test/run_all.rb            # tüm birim testleri (ağa çıkmaz)
 ```
 
-Anahtar tanımlı değilken program **sessizce demoya düşmez**; durur ve anahtarı nasıl
-tanımlayacağını söyler. Çünkü DEMO motoru bir karar modeli değildir.
+Anahtar tanımlı değilken program **sessizce demoya düşmez**; durur ve her iki anahtarı
+nasıl tanımlayacağını söyler. Çünkü DEMO motoru bir karar modeli değildir.
+
+### Hangi sağlayıcı?
+
+| | Gemini Decision 1 | TypeSafe Jev |
+|---|---|---|
+| Model kimliği | `gemini-decision-1` | `typesafe/jev-1.13` |
+| Uç nokta | `POST generativelanguage.googleapis.com/v1beta/decisions` | `POST openrouter.ai/api/alpha/decisions` |
+| Kimlik başlığı | `x-goog-api-key` | `Authorization: Bearer` |
+| Ücretsiz katman | **Var** — 200 istek/dk, 50.000 token/dk, 10.000 istek/gün, ücretsiz | Yok, kredi gerekir ($0.042/M girdi) |
+| Seçenek sınırı | 2–255 seçenek, istek başına 1–1.000 soru | Dokümante edilmemiş |
+| "Hiçbiri" | Yerleşik yok; biz `none` adlı yakalayıcı seçenek ekliyoruz | Yerleşik yok; `none` seçeneği + `refusal` cevap tipi |
+| Gecikme (yayınlanan) | 150–250 ms | 70–500 ms |
+
+Her ikisi de **System 1 karar modelidir**: metin üretmez, kapalı seçenek kümesinden
+seçer, her aday için kalibreli olasılık döndürür. Program ikisini aynı arayüzle
+(`choose`, `choose_with_severity`) kullanır; karne hangisinin konuştuğunu yazar.
 
 | Seçenek | Ne yapar |
 |---|---|
+| `--saglayici=gemini\|jev` | Karar modeli sağlayıcısı. Verilmezse tanımlı anahtara göre seçilir. |
 | `--offline` | Yerel determinist DEMO motoru. Karnede "DEMO" etiketlenir. |
 | `--llm-kiyas` | Aynı problemi generative bir LLM'e sorar, **yalnızca süresini** ölçer. |
 | `--senaryo=backend\|ai_team\|realtime` | Senaryoyu doğrudan seçer. |
@@ -308,10 +343,12 @@ Seçimin (1-5) > 2
 > süresidir ve 0 ms çıkar, karne bunu ayrıca uyarır). Gerçek anahtarla koşulduğunda
 > bu sayılar ölçülen ağ süreleridir.
 
-`--llm-kiyas` ile ölçüm bölümü şu satırı da basar:
+`--llm-kiyas` ile aynı anahtarın generative modeli çağrılır (Gemini anahtarıyla
+`gemini-2.5-flash`, bulunamazsa ListModels'tan üretim yapabilen ilk model) ve
+ölçüm bölümü şu satırı da basar:
 
 ```text
-  Generative LLM : 8400 ms (anthropic/claude-haiku-5.5) — tek yanıt, metin üretti
+  Generative LLM : 8400 ms (gemini-2.5-flash) — tek yanıt, metin üretti
   → System 1 karar modeli, System 2 metin üretimine göre yaklaşık 38.0 kat hızlı.
 ```
 
@@ -325,9 +362,11 @@ lib/yenilik.rb                modül kökü
 lib/yenilik/
   catalog.rb                  TRIZ 39 parametre + 40 ilke + problem havuzu + çelişki matrisi + senaryolar
   decision.rb                 Choice / Step / Timing değer nesneleri (Data.define)
-  decision_client.rb          OpenRouter Decisions API istemcisi (Net::HTTP + JSON)
+  decision_client.rb          TypeSafe Jev — OpenRouter Decisions API istemcisi (Net::HTTP + JSON)
+  gemini_decision_client.rb   Gemini Decision 1 — Gemini Decisions API istemcisi (ücretsiz katman)
   offline_engine.rb           ağsız DEMO motoru (gerçek karar modeli DEĞİL)
-  llm_baseline.rb             opsiyonel System 2 süre ölçümü
+  llm_baseline.rb             opsiyonel System 2 süre ölçümü (OpenRouter)
+  gemini_llm_baseline.rb      opsiyonel System 2 süre ölçümü (Gemini, ücretsiz katman)
   scoring.rb                  ceza / kalibrasyon / seviye / rozet — saf fonksiyonlar
   report_card.rb              karne basımı (renk, tablo, ölçüm)
   prompt.rb                   terminal girdisi (geçersiz girdi döngüsü, EOF güvenliği)
@@ -381,7 +420,7 @@ ruby test/run_all.rb
 ```
 
 ```text
-75 runs, 1738 assertions, 0 failures, 0 errors, 0 skips
+93 runs, 1799 assertions, 0 failures, 0 errors, 0 skips
 ```
 
 Testlerin tamamı **ağsızdır**: `Net::HTTP` yerine `FakeHttp`/`FakeResponse` verilir,
@@ -391,9 +430,11 @@ karar modeli cevapları sabitlenir.
 |---|---|
 | `test/test_scoring.rb` | Ceza formülü, tavan, kalibrasyon, seviye eşikleri, rozetler, `refusal`, fail-closed. |
 | `test/test_catalog.rb` | 39 parametre / 40 ilke bütünlüğü, matris hücrelerinin geçerliliği, simetri, fallback, her senaryo kombinasyonunun çözüm üretebilmesi. |
-| `test/test_decision_client.rb` | Decisions API istek gövdesi, yanıt ayrıştırma, `none`, `refusal`, HTTP/JSON hataları, eksik anahtar (`MissingApiKey`). |
+| `test/test_decision_client.rb` | Jev Decisions API istek gövdesi, yanıt ayrıştırma, `none`, `refusal`, HTTP/JSON hataları, eksik anahtar (`MissingApiKey`). |
+| `test/test_gemini_decision_client.rb` | Gemini Decisions API şeması (`x-goog-api-key`, `input` JSON serileştirmesi), choice+score tek istekte, güvenlik 400 hatası, iki sağlayıcının aynı arayüzü sunması. |
 | `test/test_game.rb` | 4 adımlı akışın baştan sona koşması, modelin kullanıcıdan etkilenmemesi, matris satırının açılması, geçersiz girdi. |
 | `test/test_report_card.rb` | Karne satır biçimi, ölçüm bölümü, hız kıyası, rozetler, DEMO etiketi, renksiz mod. |
+| `test/test_gemini_llm_baseline.rb` | System 2 süre ölçümü, model bulunamazsa ListModels ile düşme, karar modelinin kıyas için seçilmemesi. |
 | `test/test_offline_engine.rb` | DEMO motorunun determinist olması (rand yok). |
 
 ---
@@ -424,7 +465,10 @@ Ayrıntılı kurallar: [AGENTS.md](AGENTS.md)
 9. a16z — [Investing in TypeSafe AI ("25% of the fortune 500"), 9 Ekim 2026](https://a16z.com/announcement/investing-in-typesafe-ai/)
 10. InfoWorld — [TypeSafe AI's new models work with machines, not humans, 17 Eylül 2026](https://www.infoworld.com/article/4223468/typesafe-ais-new-models-work-with-machines-not-humans.html)
 11. QUASA — [TypeSafe's Fortune 500 claim needs verification, 13 Ekim 2026](https://quasa.io/stories/typesafe-raises-870m-its-fortune-500-claim-needs-verification)
-12. Fortune — [MIT NANDA raporu özeti: kurumsal GenAI pilotlarının %95'i, 18 Ağustos 2025](https://fortune.com/2025/08/18/mit-report-95-percent-generative-ai-pilots-at-companies-failing-cfo/)
+12. Google — [Gemini Decisions API duyurusu, 11 Kasım 2026](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-decisions-api/)
+13. Google AI Studio — [Decisions API referansı (şema, sınırlar)](https://aistudio.google.com/docs/decisions-api)
+14. Google AI Studio — [Gemini Decision 1 hız sınırları (ücretsiz katman: 200 RPM / 50.000 TPM / 10.000 RPD)](https://aistudio.google.com/docs/rate-limits)
+15. Fortune — [MIT NANDA raporu özeti: kurumsal GenAI pilotlarının %95'i, 18 Ağustos 2025](https://fortune.com/2025/08/18/mit-report-95-percent-generative-ai-pilots-at-companies-failing-cfo/)
 
 > Kaynak 6, 7, 8 ve 9 ilgili şirketin ya da yatırımcısının **kendi beyanlarıdır**;
 > bu README'de olgu olarak değil, beyan olarak kullanılmıştır. Bağımsız doğrulama
