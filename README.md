@@ -3,27 +3,26 @@
 > YZM379 Programlama Dilleri · Emre Kaan Şensoy · Aralık 2026
 > Ders yürütücüsü: Dr. Nurettin Şenyer
 
-## Vaka Kartı
+## Vaka: Yemek siparişi klonu — kurye atama
 
-|  |  |
+| | |
 |---|---|
-| **Kim acı çekiyor?** | **Müşteri** — yemeği geç geliyor. **Kurye** — merkeze yakın olduğu için siparişlerin çoğu ona düşüyor, vardiya sonunda arkadaşının iki katı çalışmış oluyor. |
-| **↑ İyileşen parametre** | **Teslimat hızı** — ortalama teslimat süresi, **dakika** (sipariş anından müşteriye teslime kadar) |
-| **↓ Bozulan parametre** | **Kuryeler arası iş yükü adaleti** — çalışma dakikalarının **Gini katsayısı** (0 = tam eşit, 1 = tek kişi her işi yapıyor) ve kurye başına **sipariş adedi farkı** |
-| **TRIZ** | **#3 Yerel kalite** — atama kuralı şehrin her yerinde aynı değil. **#23 Geri besleme** — ölçülen adaletsizlik, bir sonraki atamanın girdisi. |
-| **Jev karar noktası** | *"Bu sipariş hangi kuryeye verilmeli?"* → `[Kurye A, Kurye B, Kurye C, Kurye D, Kurye E, **Hiçbiri**]`. Model "Hiçbiri" derse program **cevap uydurmaz**, sipariş insan operatöre devredilir. |
+| **Kim acı çekiyor?** | **Müşteri** — yemeği geç geliyor. **Kurye** — merkeze yakın olduğu için siparişlerin çoğu ona düşüyor; vardiya sonunda arkadaşının beş katı çalışmış oluyor. |
+| **↑ İyileşen** | Teslimat hızı (**dakika** — sipariş anından müşteriye teslime kadar ortalama) |
+| **↓ Bozulan** | Kuryeler arası iş yükü adaleti (**Gini katsayısı**, 0–1; ek olarak kurye başına **sipariş adedi** farkı) |
+| **TRIZ** | **#3 Yerel kalite** + **uzayda ayırma** — çünkü tek tip atama kuralı iki bölgede de yanlış: merkezde alternatif kurye bol, adaleti gözetmek bedava; çeperde alternatif yok, orada "adil ol" demek siparişi şehrin öbür ucuna vermek. **#23 Geri besleme** — çünkü sabit bir adalet ağırlığı açık döngüdür, yoğunluk değişince ya az ya çok düzeltir. |
+| **Jev karar noktası** | *"Bu sipariş hangi kuryeye verilmeli?"* → `[Kurye A, Kurye B, Kurye C, Kurye D, Kurye E, Hiçbiri]` — model "Hiçbiri" derse program cevap uydurmaz, sipariş insan operatöre devredilir. |
 
-### Ölçüm (düz gün · 5 koşu × 60 sipariş · tohum 20261214..20261218)
+| Ölçüm (5 koşu ort.) | Önce | Sonra |
+|---|---|---|
+| ↑ Teslimat hızı (dk) | 21.66 | 21.67 |
+| ↓ İş yükü adaleti (Gini) | 0.260 | **0.010** |
+| ↓ Sipariş adedi farkı | 14.8 | **1.8** |
+| Karar süresi (ms) | — | **502** |
 
-| Politika | Teslimat (dk) ↓ | Gini ↓ | Adet farkı ↓ |
-|---|---|---|---|
-| **ÖNCE** — en yakın kurye (yalnızca hız) | **21.66** | **0.260** | **14.8** |
-| ÖNCE (ters uç) — en boş kurye (yalnızca adalet) | 22.22 `+2.6%` | 0.020 | 2.6 |
-| **SONRA** — TRIZ #3 + #23 | **21.67** `+0.0%` | **0.010** `−96.2%` | **1.8** |
+*Önce = "en yakın kurye" kuralı, Sonra = TRIZ #3 + #23 uygulanmış kural; ikisi de 5 koşu × 60 sipariş, aynı tohumlar (20261214..20261218), `ruby uygulama.rb olcum`. Karar süresi satırı Jev'in canlı ölçümüdür (100 gerçek karar, Gemini Decision 1): ortalama 502 ms, medyan 499 ms, aralık 310–743 ms. Kural tabanlı politikalar model çağırmadığı için "Önce" sütununda karar süresi yoktur.*
 
-**Karar süresi (Jev, canlı):** ortalama **502 ms**, medyan **499 ms**, aralık 310–743 ms (100 gerçek karar, Gemini Decision 1)
-
-Çelişki gerçek: adaleti naif yolla düzeltmek (en boş kuryeyi seç) teslimat hızına **%2.6** mal oluyor, yoğun saatte **%9.6**. TRIZ çözümü aynı adaleti **%0.0** hız bedeliyle sağlıyor.
+**Çelişki gerçek.** Adaleti naif yolla düzeltmek (her zaman en boş kuryeyi seç) teslimat hızına **%2.6** mal oluyor; yoğun saat rejiminde **%9.6**. TRIZ çözümü aynı adaleti **%0.0** hız bedeliyle sağlıyor.
 
 ```
   KURYE YÜKÜ — ÖNCE (en yakın)            KURYE YÜKÜ — SONRA (TRIZ)
@@ -285,6 +284,47 @@ Testler yalnızca "çalışıyor mu"yu değil, vakanın **iddialarını** da do�
 - `.env` dosyası `.gitignore` içindedir ve izlenmez.
 - Bir test, kaynak ağacını anahtar benzeri dizeler için tarar.
 - Ders PDF'leri özel içerik barındırdığı için `*.pdf` de `.gitignore` içindedir.
+
+---
+
+## Öz değerlendirme (Cookbook slayt 33 kontrol listesi)
+
+Cookbook "teslim ettiğiniz repoyu bu tabloyla kendiniz değerlendirin, hangi satır kırmızı?" diyor. Satır satır:
+
+| Puan | Ödev ölçütü | Durum | Nerede |
+|---|---|---|---|
+| 0 | API anahtarı koda / git'e girmiş | **Yok** — geçmişin tamamında 0 eşleşme | `ENV.fetch` + `test_kaynak_kodunda_gomulu_anahtar_yok` |
+| 0 | Testler yok veya kırmızı | **Yok** — 190 test, 822+ doğrulama, 0 hata | `test/run_all.rb` |
+| 0 | Monkey patch / `method_missing` | **Yok** — çekirdek sınıf açılmıyor | ördek tipleme ile çözüldü |
+| 85 | Niyet → Problem → Çelişki → Çözüm → Karne akışı | **Bilerek kaldırıldı** — uzatma bu genel akışı "bu değil" dediği için yerine vaka akışı var | `lib/dagitim/cli.rb` |
+| 85 | Üç adımda kullanıcı ile model karşılaştırması | **Var** — her siparişte karşılaştırma, 4–8 tur | `lib/dagitim/oyun.rb` |
+| 85 | Matris ayrı dosyada, boş hücre çökmez | **Devrik** — 39×39 matris vakaya gerek değil; seçenekler ve sabitler `data/` altında, eksik alan anlamlı `VeriHatasi` veriyor | `data/*.yml`, `lib/dagitim/ayarlar.rb` |
+| 85 | Karne olasılık ve ceza gösteriyor | **Var** — `%52 Kurye A \| %45 Kurye B …` + ceza puanı | `lib/dagitim/oyun.rb` |
+| 85 | Ağ hatasında anlaşılır mesaj | **Var** — `retry`, 429 geri çekilmesi, yol gösteren anahtar hatası | `lib/dagitim/karar/*_istemcisi.rb` |
+| 100 | Her kararın süresi (ms) karnede | **Var** — sipariş başına ms + ortalama/medyan | `Sipariş #1 (560 ms)` |
+| 100 | Model çağrısı arka planda (`Thread`) | **Var** — sen seçerken model paralelde karar veriyor | `lib/dagitim/oyun.rb` |
+| 100 | "Hiçbiri" seçilirse cevap uydurulmaz | **Var** — insana devredilir, ayrı raporlanır | `test_model_hicbiri_derse_siparis_devredilir` |
+| 100 | LLM ile en az 5 ölçümlük süre tablosu | **Var** — System 1 484 ms / System 2 3526 ms | `ruby uygulama.rb hiz` |
+
+İki satır bilinçli olarak devriktir ve sebebi uzatma şartnamesidir: genel TRIZ akışı ve 39×39 matris, "vaka çalışması" hedefinin dışında bırakıldı.
+
+### Uzatma şartnamesi karşılığı
+
+| İstenen | Durum |
+|---|---|
+| Vakayı olduğu gibi al, tarama yok | ✓ Vaka 28, verilen çelişki ve TRIZ ipucu |
+| Çelişki kodun içinde ölçülüyor (ms, ₺, %, adet) | ✓ dk ve Gini, `lib/dagitim/olcum.rb` |
+| Jev problemin karar noktasında | ✓ sipariş → kurye A..E, `lib/dagitim/politikalar.rb` |
+| Seçeneklerde "Hiçbiri", cevap uydurulmaz | ✓ `data/kararlar.yml` + fail-closed |
+| Önce ve sonra ölçüm, her biri en az 5 koşu | ✓ 5 koşu × 60 sipariş, aynı tohumlar |
+| En az bir TRIZ ilkesi/ayırması kodda, gerekçeli | ✓ #3 + uzayda ayırma, #23 + koşulda ayırma |
+| Oyunlaştırma (mümkünse) | ✓ karne, ceza puanı, rozet, tur |
+| README ilk ekranı vaka kartı | ✓ yukarıda |
+| "Yapamadıklarım" bölümü | ✓ aşağıda |
+| `ruby uygulama.rb` ile canlı demo | ✓ + [DEMO.md](DEMO.md) |
+| Ruby 3.4, Net::HTTP + JSON, stdlib | ✓ gem yok |
+| `AGENTS.md` | ✓ `CLAUDE.md` ona symlink |
+| Ağa çıkmayan Minitest, sahte model | ✓ 190 test |
 
 ---
 

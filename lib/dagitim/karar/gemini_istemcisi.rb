@@ -29,7 +29,7 @@ module Dagitim
 
     attr_reader :model
 
-    def self.anahtar_var? = !ENV[ANAHTAR_ENV].to_s.strip.empty?
+    def self.anahtar_var? = !ENV.fetch(ANAHTAR_ENV, nil).to_s.strip.empty?
 
     def initialize(anahtar: nil, model: nil, uc_nokta: UC_NOKTA, http: nil, bekle: nil)
       @anahtar = anahtar || anahtari_oku
