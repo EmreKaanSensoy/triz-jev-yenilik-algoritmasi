@@ -38,7 +38,11 @@ module Dagitim
       @http = http
       # Testte enjekte edilir: gerçek bekleme yapılmaz.
       @bekle = bekle || ->(saniye) { sleep(saniye) }
+      @son_gecikme_ms = nil
     end
+
+    # Son başarılı çağrının süresi (ms). Bekleme süreleri dahil DEĞİL.
+    attr_reader :son_gecikme_ms
 
     def ad = "Gemini Decision (#{model})"
     def cevrimdisi? = false
@@ -46,7 +50,7 @@ module Dagitim
     # Tek kapalı seçenekli karar. secenekler: { kod => açıklama }
     def sec(soru:, durum:, secenekler:)
       yanit = gonder(govde(durum:, sorular: { "atama" => secim_sorusu(soru, secenekler) }))
-      KararCozumleyici.ayristir(normalle(yanit, "atama"), model: model)
+      KararCozumleyici.ayristir(normalle(yanit, "atama"), model: model, gecikme_ms: @son_gecikme_ms)
     end
 
     # Seçim ve aciliyet TEK istekte sorulur (Decisions API 1..1000 soru alır).
@@ -57,7 +61,7 @@ module Dagitim
                 "aciliyet" => { type: "score", instructions: aciliyet_sorusu, criteria: seviyeler }
               })
       )
-      [KararCozumleyici.ayristir(normalle(yanit, "atama"), model: model), puan(yanit)]
+      [KararCozumleyici.ayristir(normalle(yanit, "atama"), model: model, gecikme_ms: @son_gecikme_ms), puan(yanit)]
     end
 
     private
@@ -92,7 +96,9 @@ module Dagitim
         istek["x-goog-api-key"] = @anahtar
         istek["Content-Type"] = "application/json"
         istek.body = JSON.generate(govde)
-        yanitla(calistir(istek))
+        # Tarif 7: ölçüm SADECE başarılı HTTP çağrısını kapsar.
+        sonuc, @son_gecikme_ms = Olc.olc { yanitla(calistir(istek)) }
+        sonuc
       rescue *AG_HATALARI => e
         retry if deneme < DENEME_HAKKI
         raise AgHatasi, "Karar modeline ulaşılamadı (#{e.class}). Bağlantınızı kontrol edin."

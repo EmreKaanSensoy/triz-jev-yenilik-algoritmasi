@@ -137,7 +137,10 @@ module Dagitim
       def sec(siparis:, tahminler:, bolge:, gini:)
         @triz.geri_besle(gini)
         adaylar = aday_listesi(tahminler, bolge)
-        karar, ms = Olc.olc { @istemci.sec(soru: soru, durum: durum(siparis, adaylar, bolge, gini), secenekler: secenekler(adaylar, bolge)) }
+        karar, dis_ms = Olc.olc { @istemci.sec(soru: soru, durum: durum(siparis, adaylar, bolge, gini), secenekler: secenekler(adaylar, bolge)) }
+        # İstemci kendi HTTP süresini bildirirse onu kullan: dış ölçüm hız sınırı
+        # beklemesini de kapsar ve karar süresini olduğundan yavaş gösterir.
+        ms = karar.gecikme_ms || dis_ms
 
         kod = karar.kazanan
         return Secim.new(kod: :hicbiri, karar_ms: ms, dagilim: karar.dagilim) if kod == :hicbiri

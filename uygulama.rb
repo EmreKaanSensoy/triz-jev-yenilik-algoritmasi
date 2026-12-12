@@ -6,4 +6,8 @@
 
 require_relative "lib/dagitim"
 
+# Proje kokundeki .env varsa ortama tasinir. Ortamda tanimli degiskenler ezilmez.
+# Testler CLI'yi dogrudan cagirir, bu satir onlari etkilemez.
+Dagitim::Gizli.yukle
+
 exit Dagitim::CLI.kos(ARGV)

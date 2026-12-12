@@ -10,14 +10,27 @@ PowerShell aç, proje klasörüne gir:
 cd C:\Users\User\Desktop\Ruby
 chcp 65001                      # ok ve blok karakterleri doğru görünsün
 ruby -v                         # 3.4.12 olmalı
-$env:GEMINI_API_KEY="..."       # anahtarı buraya yaz, EKRANA YANSITMADAN
 ruby -Ilib -Itest test\run_all.rb
 ```
 
-Son komut `170 runs, 822 assertions, 0 failures` vermeli.
+Son komut `190 runs, 857 assertions, 0 failures` vermeli.
 
-> **Anahtar ekranda görünmesin.** Anahtarı yazarken projeksiyonu dondur ya da komutu
-> sunumdan önce yaz. `.env` dosyasını ekranda açma, `cat`/`type` ile yazdırma.
+**Anahtar:** proje kökündeki `.env` dosyası varsa program onu kendisi okur, elle
+bir şey yazmana gerek yok. Dosyanın içeriği şu satırdan oluşur:
+
+```
+GEMINI_API_KEY=buraya-anahtar
+```
+
+`.env` `.gitignore` içindedir, depoya girmez. İstersen ortam değişkeniyle de
+verebilirsin; **ortam dosyayı ezer**:
+
+```powershell
+$env:GEMINI_API_KEY="..."       # EKRANA YANSITMADAN
+```
+
+> **Anahtar ekranda görünmesin.** `.env` dosyasını ekranda açma, `cat`/`type` ile
+> yazdırma. Projeksiyon açıkken `$env:...` yazma.
 
 Hazır olduğunu şununla doğrula (ağ var mı, anahtar çalışıyor mu):
 
@@ -43,6 +56,9 @@ Menü açılır, üstünde vaka kartı durur. Söylenecek:
 > sormuyorum, kodun içinde ölçüyorum.
 
 Menüden **6) Çıkış**.
+
+> Menüden çalıştırılan canlı komutlar demo boyundadır (Jev 5×6 = 30 karar,
+> oyun 4 tur). Komut satırında bayrakla daha büyük koşabilirsin.
 
 ## 2. Çelişkiyi göster (40 sn)
 

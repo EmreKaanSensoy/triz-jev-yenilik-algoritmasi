@@ -33,14 +33,19 @@ module Dagitim
       @http = http
       # Testte enjekte edilir: gerçek bekleme yapılmaz.
       @bekle = bekle || ->(saniye) { sleep(saniye) }
+      @son_gecikme_ms = nil
     end
+
+    # Son başarılı çağrının süresi (ms). Bekleme süreleri dahil DEĞİL.
+    attr_reader :son_gecikme_ms
 
     def ad = "TypeSafe Jev (#{model})"
     def cevrimdisi? = false
 
     def sec(soru:, durum:, secenekler:)
       yanit = gonder(govde(durum:, sorular: { "atama" => secim_sorusu(soru, secenekler) }))
-      KararCozumleyici.ayristir(normalle(yanit, "atama"), model: yanit["model"] || model)
+      KararCozumleyici.ayristir(normalle(yanit, "atama"), model: yanit["model"] || model,
+                                gecikme_ms: @son_gecikme_ms)
     end
 
     def sec_ve_aciliyet(soru:, durum:, secenekler:, aciliyet_sorusu:, seviyeler:)
@@ -50,7 +55,8 @@ module Dagitim
                 "aciliyet" => { type: "score", instructions: aciliyet_sorusu, criteria: seviyeler }
               })
       )
-      [KararCozumleyici.ayristir(normalle(yanit, "atama"), model: yanit["model"] || model),
+      [KararCozumleyici.ayristir(normalle(yanit, "atama"), model: yanit["model"] || model,
+                                gecikme_ms: @son_gecikme_ms),
        yanit.dig("answers", "aciliyet", "score")&.round]
     end
 
@@ -84,7 +90,9 @@ module Dagitim
         istek["Authorization"] = "Bearer #{@anahtar}"
         istek["Content-Type"] = "application/json"
         istek.body = JSON.generate(govde)
-        yanitla(calistir(istek))
+        # Tarif 7: ölçüm SADECE başarılı HTTP çağrısını kapsar.
+        sonuc, @son_gecikme_ms = Olc.olc { yanitla(calistir(istek)) }
+        sonuc
       rescue *AG_HATALARI => e
         retry if deneme < DENEME_HAKKI
         raise AgHatasi, "Karar modeline ulaşılamadı (#{e.class}). Bağlantınızı kontrol edin."

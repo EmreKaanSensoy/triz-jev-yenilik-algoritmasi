@@ -126,7 +126,15 @@ module Dagitim
         secim = @g.sec(secenekler, soru: "Ne görmek istersin?")
         return 0 if secim.nil? || secim == :cikis
 
-        send(secim)
+        # Açık dağıtım: menüden gelen seçim doğrudan metot adına çevrilmez.
+        # Jev menüden küçük boyla koşar; canlı demoda 100 çağrı beklemeye sokar.
+        case secim
+        when :olcum then olcum
+        when :jev   then jev(varsayilan_siparis: @ayarlar.olcum.fetch(:menu_jev_siparis))
+        when :oyun  then oyun(varsayilan_siparis: @ayarlar.olcum.fetch(:menu_oyun_siparis))
+        when :hiz   then hiz
+        when :yuk   then yuk
+        end
         @g.yaz
       end
     end
@@ -146,8 +154,8 @@ module Dagitim
       0
     end
 
-    def jev
-      deney = deney_kur(varsayilan_siparis: @ayarlar.olcum.fetch(:jev_siparis),
+    def jev(varsayilan_siparis: nil)
+      deney = deney_kur(varsayilan_siparis: varsayilan_siparis || @ayarlar.olcum.fetch(:jev_siparis),
                         varsayilan_kosu: @ayarlar.olcum.fetch(:jev_kosu))
       model = istemci
       guven = ondalik("--guven", 0.0)
@@ -155,7 +163,9 @@ module Dagitim
       @cikti.puts
       @cikti.puts "  Karar modeli: #{model.ad}"
       @cikti.puts @g.sari("  ! SAHTE model: gerçek karar modeli değildir.") if model.cevrimdisi?
-      @cikti.puts "  #{deney.kosu_sayisi} koşu x #{deney.siparis_sayisi} sipariş = #{deney.kosu_sayisi * deney.siparis_sayisi} canlı karar..."
+      cagri = deney.kosu_sayisi * deney.siparis_sayisi
+      @cikti.puts format("  %d koşu x %d sipariş = %d canlı karar (~%d sn)...",
+                         deney.kosu_sayisi, deney.siparis_sayisi, cagri, (cagri * 0.55).ceil)
 
       ilerleme = ->(sira, toplam, _) { @cikti.print "\r  koşu #{sira}/#{toplam}..."; @cikti.flush }
       karsilastirma = deney.karsilastir(
@@ -170,13 +180,13 @@ module Dagitim
       0
     end
 
-    def oyun
+    def oyun(varsayilan_siparis: nil)
       model = istemci
       @cikti.puts
       @cikti.puts "  Karar modeli: #{model.ad}"
       @cikti.puts @g.sari("  ! SAHTE model: gerçek karar modeli değildir.") if model.cevrimdisi?
       Oyun.new(ayarlar: @ayarlar, istemci: model, girdi: @g, karne: @karne,
-               siparis_sayisi: sayi("--siparis") || 8).oyna
+               siparis_sayisi: sayi("--siparis") || varsayilan_siparis || 8).oyna
       0
     end
 

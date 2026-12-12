@@ -71,6 +71,22 @@ class JevPolitikasiTesti < Minitest::Test
     assert_in_delta 0.8, secim.dagilim.fetch(:b), 0.001
   end
 
+  # Politika, istemcinin bildirdiği HTTP süresini kullanmalı; dış ölçüm
+  # hız sınırı beklemesini de kapsar ve kararı olduğundan yavaş gösterir.
+  def test_politika_istemcinin_bildirdigi_gecikmeyi_kullanir
+    secim = ayarlar.jev(istemci: GecikmeBildirenCasus.new(777))
+                   .sec(siparis: siparis, tahminler: @tahminler, bolge: :merkez, gini: 0.0)
+
+    assert_equal 777, secim.karar_ms
+  end
+
+  def test_istemci_gecikme_bildirmezse_dis_olcume_dusulur
+    secim = ayarlar.jev(istemci: SecenekCasusu.new({ a: 1.0 }))
+                   .sec(siparis: siparis, tahminler: @tahminler, bolge: :merkez, gini: 0.0)
+
+    refute_nil secim.karar_ms
+  end
+
   def test_aday_listesi_triz_skoruna_gore_siralanir
     # A aşırı yüklü: TRIZ skoru kötüleşir, aday listesinde geriye düşer.
     kuryeler = ayarlar.kuryeler.map { it.kod == :a ? it.with(calisma_dakika: 900.0) : it }
@@ -120,6 +136,19 @@ class JevPolitikasiTesti < Minitest::Test
       Dagitim::KararCozumleyici.ayristir(
         { tip: :secim, kazanan: @dagilim.max_by(&:last).first,
           olasiliklar: @dagilim, guven: @dagilim.values.max }, model: model
+      )
+    end
+  end
+
+  class GecikmeBildirenCasus
+    def initialize(ms) = @ms = ms
+    def ad = "casus"
+    def cevrimdisi? = true
+    def model = "casus"
+
+    def sec(soru:, durum:, secenekler:)
+      Dagitim::KararCozumleyici.ayristir(
+        { tip: :secim, kazanan: :a, olasiliklar: { a: 1.0 } }, model: model, gecikme_ms: @ms
       )
     end
   end

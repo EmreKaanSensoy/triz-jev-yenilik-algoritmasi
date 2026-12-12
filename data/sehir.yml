@@ -59,4 +59,10 @@ olcum:
   varsayilan_kosu: 5
   # Jev'li koşular ağ çağrısı yaptığı için varsayılanı daha küçüktür.
   jev_siparis: 20
+  # Menüden (çıplak `ruby uygulama.rb`) çalıştırıldığında kullanılan boy.
+  # Canlı demoda 100 çağrı hem yavaştır hem ücretsiz katmanın dakika başına
+  # jeton sınırını yiyip sonraki komutu beklemeye sokar.
+  menu_jev_siparis: 6
+  # Oyun menüden kısa koşar; sunumda 8 tur uzun sürüyor.
+  menu_oyun_siparis: 4
   jev_kosu: 5

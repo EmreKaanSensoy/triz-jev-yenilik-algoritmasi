@@ -4,6 +4,7 @@
 # ↑ Teslimat hızı (dk)  ↓ Kuryeler arası iş yükü adaleti (Gini)
 # TRIZ #3 Yerel kalite + #23 Geri besleme · Jev karar noktası: sipariş → kurye A..E
 
+require_relative "dagitim/gizli"
 require_relative "dagitim/sehir"
 require_relative "dagitim/varliklar"
 require_relative "dagitim/olc"

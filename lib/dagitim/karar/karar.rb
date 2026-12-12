@@ -21,10 +21,12 @@ module Dagitim
   # Sınır disiplini: sağlayıcıdan gelen JSON String anahtarlıdır ve yalnızca
   # istemcinin içinde dolaşır. İstemci onu NORMAL ŞEMAYA çevirir, Karar.ayristir
   # o şemayı pattern matching ile doğrular. Bu noktadan sonra her şey Symbol.
-  Karar = Data.define(:kazanan, :dagilim, :guven, :model, :reddedildi) do
-    def initialize(kazanan:, dagilim:, guven: nil, model: nil, reddedildi: false)
+  # gecikme_ms: YALNIZCA modelin HTTP çağrısının süresi. Hız sınırı beklemesi
+  # ve yeniden deneme araları buna GİRMEZ; yoksa "karar süresi" ölçümü kirlenir.
+  Karar = Data.define(:kazanan, :dagilim, :guven, :model, :reddedildi, :gecikme_ms) do
+    def initialize(kazanan:, dagilim:, guven: nil, model: nil, reddedildi: false, gecikme_ms: nil)
       super(kazanan: kazanan&.to_sym, dagilim: dagilim.transform_keys(&:to_sym),
-            guven:, model:, reddedildi:)
+            guven:, model:, reddedildi:, gecikme_ms:)
     end
 
     def reddedildi? = reddedildi
@@ -58,14 +60,14 @@ module Dagitim
 
     # Tarif 5 — Pattern matching: yanıtın ŞEKLİNE göre karar.
     # Beklenmeyen şekil sessizce geçmez, NoMatchingPatternError verir (fail-closed).
-    def ayristir(normal, model: nil)
+    def ayristir(normal, model: nil, gecikme_ms: nil)
       case normal
       in { tip: :ret }
-        Karar.new(kazanan: nil, dagilim: {}, model:, reddedildi: true)
+        Karar.new(kazanan: nil, dagilim: {}, model:, reddedildi: true, gecikme_ms:)
       in { tip: :secim, kazanan: String | Symbol => kazanan,
            olasiliklar: Hash => olasiliklar, **rest }
         Karar.new(kazanan:, dagilim: olasiliklar.transform_values(&:to_f),
-                  guven: rest[:guven]&.to_f, model:)
+                  guven: rest[:guven]&.to_f, model:, gecikme_ms:)
       in { hata: { mesaj: String => mesaj } }
         raise KararHatasi, mesaj
       end

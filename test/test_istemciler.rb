@@ -222,6 +222,45 @@ class IstemcilerTesti < Minitest::Test
     assert_operator Dagitim::HizSiniri, :<, Dagitim::KararHatasi
   end
 
+  # Hız sınırı beklemesi karar süresine SAYILMAZ. Aksi hâlde ölçüm tablosu
+  # "karar modeli metin üretmekten yavaş" gibi yanlış bir sonuç verir.
+  def test_hiz_siniri_beklemesi_karar_suresine_eklenmez
+    sinir = SahteYanit.new(body: { "error" => { "code" => "too_many_requests", "message" => "retry in 1s" } },
+                           code: "429", basarili: false)
+    basarili = SahteYanit.new(body: gemini_govde(secim: :a, olasiliklar: { a: 1.0 }))
+    # Gerçek sleep yerine 5 saniyelik bir bekleme taklit edilir.
+    bekleyen = ->(_s) { sleep(0.25) }
+    http = SahteHttp.new([sinir, basarili])
+
+    karar = Dagitim::GeminiIstemcisi.new(anahtar: "k", http: http, bekle: bekleyen)
+                                    .sec(soru: "s", durum: {}, secenekler: SECENEKLER)
+
+    refute_nil karar.gecikme_ms
+    assert_operator karar.gecikme_ms, :<, 250,
+                    "250 ms beklendi; gecikme yalnızca HTTP çağrısını kapsamalı"
+  end
+
+  def test_gecikme_basarili_cagrida_raporlanir
+    http = SahteHttp.new([SahteYanit.new(body: gemini_govde(secim: :a, olasiliklar: { a: 1.0 }))])
+    istemci = Dagitim::GeminiIstemcisi.new(anahtar: "k", http: http)
+
+    karar = istemci.sec(soru: "s", durum: {}, secenekler: SECENEKLER)
+
+    assert_equal karar.gecikme_ms, istemci.son_gecikme_ms
+    assert_operator karar.gecikme_ms, :>=, 0
+  end
+
+  def test_jev_istemcisi_de_gecikme_raporlar
+    http = SahteHttp.new([SahteYanit.new(
+      body: { "answers" => { "atama" => { "choice" => "a", "probabilities" => { "a" => 1.0 } } } }
+    )])
+
+    karar = Dagitim::JevIstemcisi.new(anahtar: "k", http: http)
+                                 .sec(soru: "s", durum: {}, secenekler: SECENEKLER)
+
+    refute_nil karar.gecikme_ms
+  end
+
   class HataliHttp
     attr_reader :deneme
 

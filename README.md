@@ -67,6 +67,14 @@ $env:GEMINI_API_KEY="..."     # ücretsiz — https://aistudio.google.com/apikey
 export GEMINI_API_KEY="..."
 ```
 
+Alternatif olarak proje kökünde `.env` dosyası bırakılabilir; `uygulama.rb` onu
+başlangıçta ortama taşır. **Ortamda tanımlı değişken dosyadan ezilmez.** `.env`
+`.gitignore` içindedir ve bir test depoda izlenmediğini doğrular.
+
+```
+GEMINI_API_KEY=buraya-anahtar
+```
+
 | Sağlayıcı | Uç nokta | Ücret |
 |---|---|---|
 | **Gemini Decision 1** (varsayılan) | `generativelanguage.googleapis.com/v1beta/decisions` | Ücretsiz katman: 200 istek/dk, 10.000 istek/gün, 50.000 jeton/dk |
@@ -230,6 +238,7 @@ Dispatcher sensin. Her siparişte kuryeyi sen seçersin; karar modeli **aynı an
 | `lib/dagitim/oyun.rb` | Dispatcher oyunu ve karne |
 | `lib/dagitim/girdi.rb` | Güvenli sayı okuma, renkler |
 | `lib/dagitim/ayarlar.rb` | `data/` altındaki her şeyin tek yükleme kapısı |
+| `lib/dagitim/gizli.rb` | `.env` okuyucu; ortam dosyayı ezer, değer hiç basılmaz |
 | `data/sehir.yml` | Izgara, kuryeler, ağırlıklar, geri besleme ayarları, rejimler |
 | `data/kararlar.yml` | Jev soru metni, seçenek kalıbı, "Hiçbiri" tanımı |
 | `data/triz.yml` | Uygulanan TRIZ ilkeleri ve ayırma ilkeleri |
@@ -245,7 +254,7 @@ ruby -Ilib -Itest test/run_all.rb
 ```
 
 ```
-170 runs, 822 assertions, 0 failures, 0 errors, 0 skips
+190 runs, 857 assertions, 0 failures, 0 errors, 0 skips
 ```
 
 **Hiçbir test ağa çıkmaz.** İki yol kullanılır:
@@ -264,6 +273,8 @@ Testler yalnızca "çalışıyor mu"yu değil, vakanın **iddialarını** da do�
 - `test_model_hicbiri_derse_siparis_devredilir` — fail-closed,
 - `test_guven_esigi_altinda_kalan_karar_uygulanmaz` — koşulda ayırma,
 - `test_kaynak_kodunda_gomulu_anahtar_yok` — sızdırılmış anahtar taraması,
+- `test_hiz_siniri_beklemesi_karar_suresine_eklenmez` — bekleme süresi karar süresine karışmıyor mu,
+- `test_env_depoda_izlenmiyor` — `.env` izlenmiyor mu,
 - `test_sayi_olmayan_girdi_birinci_secenege_dusmez` — `to_i` tuzağı.
 
 ---
