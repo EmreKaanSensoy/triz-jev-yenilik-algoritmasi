@@ -57,13 +57,15 @@ module Dagitim
 
     def satir(olcum)
       if olcum.bos?
-        @cikti.puts @g.sari(format("  %-26s ölçüm alınamadı — %s", olcum.ad, olcum.not_metni))
+        @cikti.puts @g.sari(format("  %s — ölçüm alınamadı: %s", olcum.ad, olcum.not_metni))
         return
       end
 
-      @cikti.puts format("  %-26s %s", olcum.ad, olcum.sureler_ms.map { "#{it} ms" }.join(" · "))
-      @cikti.puts format("  %-26s ortalama %d ms · medyan %d ms · en yavaş %d ms",
-                         "", olcum.ortalama, olcum.medyan, olcum.en_yavas)
+      # Model adları uzun olabildiği için ad ve ölçümler ayrı satırlarda durur.
+      @cikti.puts "  #{@g.kalin(olcum.ad)}"
+      @cikti.puts format("      %s", olcum.sureler_ms.map { "#{it} ms" }.join(" · "))
+      @cikti.puts format("      ortalama %d ms · medyan %d ms · en yavaş %d ms",
+                         olcum.ortalama, olcum.medyan, olcum.en_yavas)
     end
 
     def karsilastir(karar, uretim)

@@ -54,6 +54,8 @@ ruby uygulama.rb --help
 
 `olcum`, `yuk` ve `--sahte` ile çalışan her komut **ağsızdır**; API anahtarı gerektirmez.
 
+Canlı sunum için adım adım rehber: [DEMO.md](DEMO.md)
+
 ### API anahtarı
 
 Anahtar **koda, README'ye ve git geçmişine yazılmaz**; yalnızca ortam değişkeninden okunur (`ENV.fetch`).
