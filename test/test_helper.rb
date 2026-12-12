@@ -3,69 +3,87 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 
 require "minitest/autorun"
-require "yenilik"
+require "stringio"
+require "dagitim"
 
-module TestFactories
-  # Ağa çıkmadan Choice üretir.
-  def build_choice(question: :problem, probabilities: {}, winner: nil, latency_ms: 180,
-                   confidence: nil, refused: false, model: "typesafe/jev-1.13-test")
-    symbolized = probabilities.transform_keys(&:to_sym)
-    top = symbolized.max_by { |_key, value| value }&.first
+# Testlerin hiçbiri ağa çıkmaz: HTTP taşıyıcısı ya da sahte model enjekte edilir.
+module TestFabrikasi
+  VERI_DIZINI = File.expand_path("../data", __dir__)
 
-    Yenilik::Choice.new(
-      question: question,
-      winner: refused ? nil : (winner || top),
-      probabilities: symbolized,
-      confidence: confidence,
-      latency_ms: latency_ms,
-      model: model,
-      refused: refused
+  def ayarlar = @ayarlar ||= Dagitim::Ayarlar.yukle(VERI_DIZINI)
+
+  def nokta(x, y) = Dagitim::Nokta.new(x:, y:)
+
+  def kurye(kod: :a, ad: nil, x: 0, y: 0, musait: 0.0, tamamlanan: 0, calisma: 0.0)
+    Dagitim::Kurye.new(kod:, ad: ad || "Kurye #{kod.to_s.upcase}", konum: nokta(x, y),
+                       musait_dakika: musait, tamamlanan:, calisma_dakika: calisma)
+  end
+
+  def siparis(no: 1, dakika: 0.0, restoran: [5, 5], musteri: [6, 6], hazirlik: 10.0)
+    Dagitim::Siparis.new(no:, dakika:, restoran: nokta(*restoran),
+                         musteri: nokta(*musteri), hazirlik_dakika: hazirlik)
+  end
+
+  def karar(dagilim, kazanan: nil, guven: nil)
+    Dagitim::Karar.new(kazanan: kazanan || dagilim.max_by(&:last).first,
+                       dagilim:, guven:, model: "test")
+  end
+
+  # Verilen dağılımı her çağrıda döndüren, ağsız karar modeli.
+  def sabit_model(dagilim, gecikme_ms: 0)
+    Dagitim::SahteModel.new(
+      yanitlar: Array.new(200) do
+        { tip: :secim, kazanan: dagilim.max_by(&:last).first,
+          olasiliklar: dagilim, guven: dagilim.values.max }
+      end
     )
   end
 
-  def build_step(number: 2, label: "Problem", user_key: :latency, choice: nil, options: nil)
-    choice ||= build_choice(probabilities: { latency: 0.8, memory: 0.15, none: 0.05 })
-    options ||= { latency: "Gecikme", memory: "Bellek", none: "Hiçbiri" }
-
-    Yenilik::Step.new(number: number, label: label, user_key: user_key, choice: choice, options: options)
+  def gemini_govde(secim:, olasiliklar:, guven: nil)
+    { "answers" => { "atama" => { "choice" => secim.to_s,
+                                  "probabilities" => olasiliklar.transform_keys(&:to_s),
+                                  "confidence" => guven }.compact } }
   end
 
-  def build_timing(latencies: [120, 180, 210], llm_latency_ms: nil, llm_model: nil)
-    Yenilik::Timing.new(
-      decision_latencies_ms: latencies,
-      llm_latency_ms: llm_latency_ms,
-      llm_model: llm_model
-    )
-  end
-end
-
-# Net::HTTP yerine geçen sahte taşıyıcı: istek gövdesini saklar, hazır yanıt döner.
-class FakeHttp
-  attr_reader :requests
-
-  def initialize(responses)
-    @responses = Array(responses)
-    @requests = []
-  end
-
-  def request(request)
-    @requests << request
-    @responses.shift || raise("FakeHttp: hazır yanıt kalmadı")
+  # ENV'i testte geçici olarak değiştirir ve kesin geri alır.
+  def env_ile(cift)
+    eski = cift.keys.to_h { [it, ENV.fetch(it, :_yok)] }
+    cift.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
+    yield
+  ensure
+    eski.each { |k, v| v == :_yok ? ENV.delete(k) : ENV[k] = v }
   end
 end
 
-class FakeResponse
+# Net::HTTP yerine geçen sahte taşıyıcı: istekleri saklar, hazır yanıt döner.
+class SahteHttp
+  attr_reader :istekler
+
+  def initialize(yanitlar)
+    @yanitlar = Array(yanitlar)
+    @istekler = []
+  end
+
+  def request(istek)
+    @istekler << istek
+    @yanitlar.shift || raise("SahteHttp: hazır yanıt kalmadı")
+  end
+
+  def son_govde = JSON.parse(@istekler.last.body)
+end
+
+class SahteYanit
   attr_reader :body, :code, :message
 
-  def initialize(body:, code: "200", message: "OK", success: true)
-    @body = body
+  def initialize(body:, code: "200", message: "OK", basarili: true)
+    @body = body.is_a?(String) ? body : JSON.generate(body)
     @code = code
     @message = message
-    @success = success
+    @basarili = basarili
   end
 
-  def is_a?(klass)
-    return @success if klass == Net::HTTPSuccess
+  def is_a?(sinif)
+    return @basarili if sinif == Net::HTTPSuccess
 
     super
   end

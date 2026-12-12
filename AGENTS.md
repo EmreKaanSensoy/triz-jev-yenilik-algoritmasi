@@ -1,115 +1,83 @@
-# AGENTS.md — Proje Kuralları
+# AGENTS.md — Vaka 28: Yemek siparişi klonu, kurye atama
 
-Bu dosya, bu repoda çalışan insan ve yapay zekâ ajanları için bağlayıcı kurallardır.
-`CLAUDE.md` bu dosyaya sembolik bağdır; ikisi aynı içeriktir.
+Bu dosya projenin değişmez kurallarını tanımlar. `CLAUDE.md` buna symlink'tir.
 
-Proje: **Yazılım Mühendisliği için Yenilik Algoritması**
-Ders: YZM-A615 Yapay Zekâ Ajanları ve Çok Modlu Sistemler — Ödev 9
-Eksen: TRIZ (Altshuller) x System 1 Karar Modeli (TypeSafe Jev)
+## Ne yapılıyor
 
-## Çalıştırma ve test komutları
+Tek bir vaka çalışması. **Genel TRIZ sihirbazı değildir.**
+
+- ↑ İyileşen: teslimat hızı (dk)
+- ↓ Bozulan: kuryeler arası iş yükü adaleti (Gini, adet farkı)
+- TRIZ: #3 Yerel kalite, #23 Geri besleme
+- Jev karar noktası: sipariş → kurye A..E + Hiçbiri
+
+## Komutlar
 
 ```bash
-ruby yenilik.rb                  # gerçek karar modeliyle (GEMINI_API_KEY veya OPENROUTER_API_KEY)
-ruby yenilik.rb --saglayici=jev  # sağlayıcıyı zorla (gemini | jev)
-ruby yenilik.rb --offline        # ağsız DEMO motoruyla (gerçek karar modeli DEĞİL)
-ruby yenilik.rb --llm-kiyas      # karnede canlı System 1 / System 2 hız kıyası
-ruby yenilik.rb --help           # tüm seçenekler
-
-ruby test/run_all.rb             # tüm birim testleri (ağa çıkmaz)
-rake test                        # aynısı rake ile
-ruby -Ilib -Itest test/test_scoring.rb   # tek dosya
+ruby uygulama.rb                      # vaka kartı + menü
+ruby uygulama.rb olcum [--yogun]      # ÖNCE/SONRA ölçüm, ağsız
+ruby uygulama.rb jev [--guven=0.30]   # canlı karar modeli
+ruby uygulama.rb oyun                 # dispatcher karnesi
+ruby uygulama.rb hiz                  # System 1 / System 2 süre tablosu
+ruby -Ilib -Itest test/run_all.rb     # tüm testler
 ```
 
-Ruby sürümü `.ruby-version` ile sabitlenmiştir: **3.4**. Yalnızca standart kütüphane
-kullanılır (`net/http`, `uri`, `json`, `minitest`). Gem bağımlılığı eklenmez;
-TRIZ'in kendi diliyle: kod tekrarını azaltmak için kütüphane eklemek **dışa
-bağımlılık** (TRIZ #30) üretir, bu ödevde o bedel ödenmez.
+## Değişmez davranışlar
 
-## Sır yönetimi — ihlali tek başına projeyi sıfırlar
+Bunları bozan değişiklik kabul edilemez:
 
-* API anahtarı **asla** koda, teste, sabit bir dosyaya veya git geçmişine yazılmaz.
-* Her sağlayıcının anahtarı tek yerden okunur:
-  `ENV.fetch("GEMINI_API_KEY")` (`lib/yenilik/gemini_decision_client.rb`),
-  `ENV.fetch("OPENROUTER_API_KEY")` (`lib/yenilik/decision_client.rb`).
-* Ücretsiz katman (Gemini) varsayılan tercihtir; ödev için kimseden para harcaması istenmez.
-* Anahtar yokken program **sessizce demoya düşmez**; durur ve nasıl tanımlanacağını söyler.
-* `.env` ve `*.key` `.gitignore` içindedir. Commit öncesi `git diff` ile `sk-or-` araması yapılır.
+1. **Çelişki kodun içinde ölçülür**, kullanıcıya sorulmaz. İki parametrenin de birimi vardır (dk, Gini, adet).
+2. **Jev problemin kendi karar noktasındadır**: "bu sipariş hangi kuryeye". TRIZ menüsünde seçim yaptırılmaz.
+3. **Seçenek kümesi kapalıdır ve "Hiçbiri" her zaman vardır.** Model "Hiçbiri" derse ya da güven eşiğinin altında kalırsa program **cevap uydurmaz**; sipariş insan operatöre devredilir ve ayrı raporlanır.
+4. **Her ölçüm en az 5 koşudur.** Tek koşu gürültüdür. Politikalar aynı tohum kümesini görür.
+5. **Canlı karar süresi (ms) ekranda görünür.**
+6. **Olasılıklar karar modelinden gelir.** `rand`, sabit sayı ya da sohbet modeline "yüzde ver" dedirtmek sayılmaz. Simülasyonun senaryo üreteci tohumlu `Random` kullanır; bu karar olasılığı değildir.
+7. **Sahte model her zaman "gerçek karar modeli değildir" diye etiketlenir** ve ölçüm tablosunda Jev sonucu yerine geçmez.
+8. **Devir oranı %10'u geçen satırın hız/Gini sütunları kıyaslanamaz** olarak işaretlenir.
 
-```powershell
-$env:GEMINI_API_KEY="..."             # ücretsiz: https://aistudio.google.com/apikey
-$env:OPENROUTER_API_KEY="sk-or-..."   # TypeSafe Jev (kredi gerekir)
-```
-```bash
-export GEMINI_API_KEY="..."
-export OPENROUTER_API_KEY="sk-or-..."
-```
+## Gizli bilgi
 
-## Ruby disiplini (16 Kasım'dan beri işlenen alışkanlıklar)
+- API anahtarı **yalnızca** `ENV.fetch` ile okunur. Koda, veriye, README'ye, teste, commit mesajına ve git geçmişine **girmez**.
+- `.env` izlenmez (`.gitignore`). Anahtar değeri hiçbir yere basılmaz.
+- Ders PDF'leri özel içerik barındırır: `*.pdf` izlenmez, public repoya gitmez.
+- `test_kaynak_kodunda_gomulu_anahtar_yok` bu kuralı otomatik denetler; kaldırılmaz.
 
-* **Sessiz nil tuzağı yok.** Hash erişimi `fetch` (varsayılanlı ya da `KeyError`),
-  iç içe erişim `dig`, opsiyonel zincir `&.` ile yapılır. `Catalog.problem(:yok)`
-  `nil` dönmez, `KeyError` yükseltir.
-* **Symbol vs. String ayrımı sınırda yapılır.** API'den gelen JSON String
-  anahtarlıdır ve o hâliyle yalnızca `DecisionClient` içinde dolaşır. Sınırı
-  geçerken `to_sym` ile tiplenir; `Choice`'tan itibaren her şey Symbol anahtarlıdır.
-  İki stil aynı hash'te asla karıştırılmaz.
-* **Enumerable ve bloklar.** `sort_by`, `max_by`, `select`, `sum`, `to_h`,
-  `each_with_index`, `transform_values` kullanılır; elle indeks döngüsü yazılmaz.
-* **Monkey patch YASAK.** Çekirdek sınıflar (`String`, `Hash`, `Integer`…) açılmaz.
-* **`method_missing` YASAK.** Dinamik çağrı yakalama yoktur; arayüzler açıkça yazılır.
-* Değer nesneleri `Data.define` ile kurulur ve dondurulmuş sayılır (mutasyon yok).
-* Her dosyada `# frozen_string_literal: true`.
-* İsimlendirme ve yorumlar Türkçedir; TRIZ/alan terimleri parantezle İngilizce verilir.
+## Ruby disiplini
 
-## Mimari sözleşmeler
+Ruby 3.4, yalnızca standart kütüphane: `net/http`, `uri`, `json`, `yaml`, `minitest`.
 
-| Dosya | Sorumluluk |
+**Yasak:**
+
+| Yasak | Yerine |
 |---|---|
-| `yenilik.rb` | Yalnızca giriş noktası; iş mantığı barındırmaz. |
-| `lib/yenilik/catalog.rb` | TRIZ 39 parametre, 40 ilke, problem havuzu, çelişki matrisi, senaryolar. Saf veri + saf fonksiyon. |
-| `lib/yenilik/decision_client.rb` | TypeSafe Jev — OpenRouter Decisions API (System 1). |
-| `lib/yenilik/gemini_decision_client.rb` | Gemini Decision 1 — Gemini Decisions API (System 1, ücretsiz katman). |
-| `lib/yenilik/offline_engine.rb` | Ağsız DEMO motoru. **Gerçek karar modeli değildir.** |
-| `lib/yenilik/llm_baseline.rb` | Opsiyonel System 2 (generative) **süre** ölçümü. Kararı etkilemez. |
-| `lib/yenilik/scoring.rb` | Ceza puanı, kalibrasyon, seviye, rozet. Saf fonksiyonlar — testin kalbi. |
-| `lib/yenilik/report_card.rb` | Karne basımı. Sunum mantığı burada kalır. |
-| `lib/yenilik/game.rb` | 4 adımlı akış; kullanıcı ve model paralel karar verir. |
-| `lib/yenilik/cli.rb` | Argüman çözümü, tur döngüsü, hata mesajları. |
+| Monkey patch, `method_missing` | Açık sınıf ve ördek tipleme |
+| `OpenStruct` | `Data.define` |
+| `YAML.load` | `YAML.safe_load_file(..., symbolize_names: true)` |
+| Kullanıcı girdisinde `to_i` | `Integer(s, 10, exception: false)` |
+| Süre için `Time.now` farkı | `Process.clock_gettime(Process::CLOCK_MONOTONIC)` |
+| `ENV[...]` ile sessiz `nil` | `ENV.fetch` + yol gösteren `abort`/hata |
+| `select.first` | `detect` |
+| Sihirli sayı | `data/*.yml` |
 
-### Değiştirilemez davranışlar
+**Beklenen:** `format` + `<<~`, `case/when` + Range, `sum`/`tally`/`minmax_by`, `sort_by` + `with_index(1)`, pattern matching (`case/in`) ile şema doğrulama, `filter_map`, `yield` ile ölçen blok, `Thread#value`, `rescue`/`retry`, `Data.define`, Hash `fetch { }`.
 
-0. **Sağlayıcılar aynı arayüzü sunar:** `name`, `model`, `offline?`, `choose`,
-   `choose_with_severity`. Yeni bir sağlayıcı eklenirse bu beşini uygular ve
-   `Choice` döndürür; `Game` ve `Scoring` sağlayıcıyı bilmez.
-1. **Karar modeli metin üretmez.** Yalnızca kapalı seçenek kümesinden seçer ve her
-   aday için olasılık döndürür. Serbest metin üreten bir çağrı karar yolunda kullanılmaz.
-   (`LlmBaseline` istisnadır ve yalnızca süre ölçer; çıktısı okunmaz, karara girmez.)
-2. **Her seçenek kümesinde `none` bulunur.** Fail-closed: doğru cevap kümede yoksa
-   model "hiçbiri" diyebilir, kullanıcı da diyebilir. Karne bunu uyarı olarak basar.
-3. **`refusal` cevabı cevapsızdır.** Ceza yazılmaz, adım insana devredilir.
-4. **Kullanıcı ile model birbirini görmez.** Model çağrısı `Thread` içinde, kullanıcı
-   seçimi yapılmadan ÖNCE başlar; modelin `state`'ine kullanıcının seçimi konmaz.
-5. **`rand` kullanılmaz.** Ne karar üretiminde ne demo motorunda. Demo motoru
-   determinist (anahtar kelime + sıra önceliği + softmax); aynı girdi aynı dağılım.
-6. **Matris satırını kullanıcının seçimi açar.** Kararın bedelini insan öder.
-   Kullanıcı "hiçbiri" derse modelin en güçlü adayı devreye girer ve karne bunu yazar.
+## Mimari sınırı
+
+Sağlayıcıdan gelen JSON **String anahtarlıdır ve yalnızca istemcinin içinde dolaşır.** İstemci onu normal şemaya çevirir (`{ tip: :secim | :ret, ... }`), `KararCozumleyici.ayristir` pattern matching ile doğrular. Bu sınırdan sonra her şey `Symbol`'dür. Tanınmayan şekil sessizce geçmez, `NoMatchingPatternError` verir.
 
 ## Test kuralları
 
-* Minitest, `test/test_*.rb`. Testler **ağa çıkmaz**: `FakeHttp`/`FakeResponse`
-  (bkz. `test/test_helper.rb`) ile `Net::HTTP` yerine sahte taşıyıcı verilir.
-* Yeni bir puanlama kuralı veya matris hücresi eklenirse testi aynı commit'te gelir.
-* Testler yeşil olmadan commit atılmaz. Kırmızı test = 0 puan.
-* Test adları Türkçe ve davranış anlatır (`test_modelle_ayni_secim_sifir_ceza_alir`).
+- **Hiçbir test ağa çıkmaz.** İstemcilere `http:` ile sahte taşıyıcı, politikalara ördek tiplemeli sahte model enjekte edilir.
+- `sleep` çağrılmaz: hız sınırı geri çekilmesi `bekle:` ile enjekte edilir.
+- Testler yalnızca kodun çalıştığını değil **vakanın iddialarını** doğrular (çelişki oluşuyor mu, naif düzeltme hıza mal oluyor mu, TRIZ hız feda etmeden düzeltiyor mu).
+- Beklenti ile kod çatışırsa önce hangisinin yanlış olduğu belirlenir; test gerçeği gizlemek için gevşetilmez.
 
-## Kaynakça disiplini
+## Raporlama disiplini
 
-README'deki her iddia doğrulanabilir bir URL taşır. Kaynağı olmayan cümle yazılmaz;
-bir iddia yalnızca şirketin kendi beyanıysa README'de **"şirket beyanı"** olarak
-etiketlenir. Tahmin, README'de olgu gibi sunulmaz.
+- Ölçülmeyen iddia yazılmaz. README'deki her sayı `ruby uygulama.rb` ile çoğaltılabilir.
+- Çıkmayan sonuç **"Yapamadıklarım"** bölümüne yazılır; parametreler sonuç çıkacak şekilde seçilmez.
+- README'de adı geçen her test gerçekten vardır.
 
-## Atıf
+## Kaynak gösterme
 
-TRIZ + Jev birleşimi fikri YZM-A615 dersinde Dr. Nurettin Şenyer tarafından
-ortaya konmuştur; bu depo dışında kullanıldığında atıf yapılır.
+Belge iddiaları birincil kaynağa dayanır (API belgeleri, TRIZ literatürü). İkinci elden ya da şirket beyanı olan veriler böyle etiketlenir. Tahmin, kaynaksız iddia ve uydurma referans yazılmaz.

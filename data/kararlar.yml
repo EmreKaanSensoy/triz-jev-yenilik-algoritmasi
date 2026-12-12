@@ -1,0 +1,26 @@
+# Jev (System 1) karar noktası: "Bu sipariş hangi kuryeye verilmeli?"
+# Seçenek kümesi kapalıdır ve "Hiçbiri" her zaman bulunur.
+# Olasılıklar karar modelinden gelir; burada yalnızca SORU ve SEÇENEK METİNLERİ durur.
+atama:
+  soru: >-
+    Bu yemek siparişi hangi kuryeye verilmeli? Teslimat süresini kısa tutmak
+    önemlidir, ancak kuryeler arasındaki iş yükü dengesi de korunmalıdır.
+    Durumda her kurye için tahmini teslimat süresi (dk) ve adil paya göre
+    iş yükü sapması (dk) verilmiştir. Sapması pozitif olan kurye adil payının
+    üstünde çalışmıştır.
+  # {ad}, {eta}, {sapma}, {bolge} alanları çalışma anında doldurulur.
+  secenek_kalibi: >-
+    {ad}: tahmini teslimat {eta} dk, iş yükü sapması {sapma} dk, konum {bolge}.
+  hicbiri:
+    kod: hicbiri
+    ad: "Hiçbiri"
+    aciklama: >-
+      Hiçbir kurye uygun değil: en yakın kurye bile çok uzakta ya da tüm
+      kuryeler adil payının belirgin üstünde. Sipariş insan operatöre devredilir.
+
+aciliyet:
+  soru: "Bu siparişin gecikme riski ne düzeyde?"
+  seviyeler:
+    - "Düşük: normal akışta teslim edilir"
+    - "Orta: yoğunluk var, izlenmeli"
+    - "Yüksek: müşteri şimdiden bekliyor"

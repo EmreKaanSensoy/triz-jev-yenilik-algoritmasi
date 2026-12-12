@@ -1,0 +1,30 @@
+# Bu vakada uygulanan TRIZ araçları. Kaynak: K. Rea, "TRIZ and Software —
+# 40 Principle Analogies", The TRIZ Journal, 2001; ayırma ilkeleri Altshuller.
+# Burada yalnızca UYGULANANLAR durur; genel 40 ilke listesi bu vakanın konusu değil.
+ilkeler:
+  - kod: yerel_kalite
+    numara: 3
+    ad: "Yerel kalite"
+    yazilim: "Tek tip kural yerine bölgeye özgü kural"
+    vakada: >-
+      Atama kuralı şehrin her yerinde aynı değildir. Merkezde alternatif kurye
+      bol olduğu için adalet ağırlığı yüksek; çeperde alternatif olmadığı için
+      mesafe baskındır. Homojen bir kural her iki bölgede de kötü sonuç verir.
+  - kod: geri_besleme
+    numara: 23
+    ad: "Geri besleme"
+    yazilim: "Ölçülen çıktıyı kararın girdisine geri bağlamak"
+    vakada: >-
+      Her 5 siparişte bir ölçülen Gini katsayısı, adalet kazancını ayarlar.
+      Adaletsizlik hedefin üstüne çıkarsa kazanç artar, altına inerse azalır.
+      Açık döngü sabit bir ağırlık yerine kapalı döngü denetleyici kurulur.
+
+ayirmalar:
+  - kod: uzayda
+    ad: "Uzayda ayırma"
+    vakada: "Merkez ve çeper için farklı atama kuralı (#3'ün ayırma karşılığı)"
+  - kod: kosulda
+    ad: "Koşulda ayırma"
+    vakada: >-
+      Karar modelinin güveni eşiğin altındaysa ya da model "Hiçbiri" derse
+      sipariş otomatik atanmaz, insan operatöre devredilir.

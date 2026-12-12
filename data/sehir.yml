@@ -1,0 +1,62 @@
+# Vaka 28 — Yemek siparişi klonu: kurye atama
+# Şehir ızgarası ve kurye tanımları. Simülasyonun tüm sabitleri burada durur,
+# kodda sihirli sayı bırakılmaz.
+sehir:
+  genislik: 12
+  yukseklik: 12
+  # Merkez bölge (dahil) sınırları: yoğun trafik, yoğun sipariş.
+  merkez:
+    x_araligi: [4, 7]
+    y_araligi: [4, 7]
+  # Bir ızgara birimini kat etme süresi (dakika). Merkezde trafik yavaştır.
+  birim_dakika:
+    merkez: 1.6
+    cevre: 1.0
+  # Siparişlerin merkezden çıkma olasılığı (simülasyon üreteci).
+  merkez_siparis_orani: 0.6
+  # Restoran hazırlık süresi aralığı (dakika).
+  hazirlik_dakika: [8, 18]
+  # Siparişlerin yayıldığı vardiya penceresi (dakika). Bu sayı KRİTİKTİR:
+  # pencere çok kısa olursa kuryeler tamamen doyar, "en yakın kurye" kuralı
+  # fiilen "ilk boşalan kurye"ye dönüşür ve adaletsizlik kendiliğinden kaybolur.
+  # Gerçek bir uygulamada kapasite boşluğu vardır; çelişki orada görünür.
+  pencere_dakika: 480
+
+kuryeler:
+  - { kod: a, ad: "Kurye A", x: 5,  y: 5 }
+  - { kod: b, ad: "Kurye B", x: 6,  y: 6 }
+  - { kod: c, ad: "Kurye C", x: 2,  y: 9 }
+  - { kod: d, ad: "Kurye D", x: 10, y: 3 }
+  - { kod: e, ad: "Kurye E", x: 9,  y: 10 }
+
+# TRIZ #3 (Yerel kalite): kural her yerde aynı DEĞİL.
+# Merkezde alternatif kurye boldur, adalet ağırlığı yüksek tutulur.
+# Çeperde alternatif yoktur, mesafe baskın gelir, adalet ağırlığı düşüktür.
+adalet_agirligi:
+  merkez: 1.0
+  cevre: 0.25
+
+# TRIZ #23 (Geri besleme): kapalı döngü denetleyici.
+# Ölçülen Gini hedefin üstündeyse adalet kazancı artar, altındaysa azalır.
+geri_besleme:
+  baslangic_kazanci: 0.35
+  hedef_gini: 0.12
+  periyot_siparis: 5
+  kazanc_araligi: [0.05, 2.0]
+  artis_carpani: 1.4
+  azalis_carpani: 0.8
+
+# Yoğun saat rejimi (--yogun): siparişlerin çoğu kısa bir pencerede ve
+# merkezden gelir. Kapasite doyar; çelişkinin ölçeği büyür.
+yogun_saat:
+  pay: 0.7
+  baslangic_dakika: 180
+  pencere_dakika: 90
+  yogunluk_disi_merkez_orani: 0.3
+
+olcum:
+  varsayilan_siparis: 60
+  varsayilan_kosu: 5
+  # Jev'li koşular ağ çağrısı yaptığı için varsayılanı daha küçüktür.
+  jev_siparis: 20
+  jev_kosu: 5
