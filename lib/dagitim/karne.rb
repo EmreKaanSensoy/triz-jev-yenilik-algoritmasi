@@ -19,14 +19,15 @@ module Dagitim
       cizgi
       @cikti.puts @g.kalin("  VAKA 28 — Yemek siparişi klonu: kurye atama")
       cizgi
-      @cikti.puts <<~KART
-          Kim acı çekiyor?  Müşteri (geç gelen yemek) ve kurye (adaletsiz iş yükü)
-          #{@g.yesil("↑ İyileşen")}        Teslimat hızı — ortalama teslimat süresi (dk)
-          #{@g.kirmizi("↓ Bozulan")}         Kuryeler arası iş yükü adaleti — Gini katsayısı (0..1)
-          TRIZ              ##{ayarlar.triz.fetch(:ilkeler).map { "#{it[:numara]} #{it[:ad]}" }.join(" + #")}
-          Jev karar noktası "Bu sipariş hangi kuryeye verilmeli?"
-                            → [#{ayarlar.kuryeler.map(&:ad).join(", ")}, Hiçbiri]
-          Şehir             #{ayarlar.sehir.genislik}x#{ayarlar.sehir.yukseklik} ızgara, merkezde trafik #{ayarlar.sehir.birim_dakika(:merkez)} dk/birim, çeperde #{ayarlar.sehir.birim_dakika(:cevre)} dk/birim
+      # <<~ ortak girintinin tamamını siler; kutuyla hizalamak için 2 boşluk eklenir.
+      @cikti.puts(<<~KART.gsub(/^/, "  "))
+        Kim acı çekiyor?  Müşteri (geç gelen yemek) ve kurye (adaletsiz iş yükü)
+        #{@g.yesil("↑ İyileşen")}        Teslimat hızı — ortalama teslimat süresi (dk)
+        #{@g.kirmizi("↓ Bozulan")}         Kuryeler arası iş yükü adaleti — Gini katsayısı (0..1)
+        TRIZ              ##{ayarlar.triz.fetch(:ilkeler).map { "#{it[:numara]} #{it[:ad]}" }.join(" + #")}
+        Jev karar noktası "Bu sipariş hangi kuryeye verilmeli?"
+                          → [#{ayarlar.kuryeler.map(&:ad).join(", ")}, Hiçbiri]
+        Şehir             #{ayarlar.sehir.genislik}x#{ayarlar.sehir.yukseklik} ızgara, merkezde trafik #{ayarlar.sehir.birim_dakika(:merkez)} dk/birim, çeperde #{ayarlar.sehir.birim_dakika(:cevre)} dk/birim
       KART
       cizgi
     end

@@ -15,14 +15,14 @@ module Dagitim
 
     def baslik(metin)
       yaz
-      yaz kalin(metin)
-      yaz soluk("-" * [metin.length, 64].min)
+      yaz "  #{kalin(metin)}"
+      yaz soluk("  #{"-" * [metin.length, 64].min}")
     end
 
     # adaylar: [[kod, etiket], ...] -> seçilen kod (Symbol) ya da nil (EOF)
     def sec(adaylar, soru: nil, not_metni: nil)
       yaz
-      yaz kalin(soru) if soru
+      yaz "  #{kalin(soru)}" if soru
       yaz soluk("  #{not_metni}") if not_metni
       adaylar.each.with_index(1) { |(_, etiket), i| yaz "  #{i}) #{etiket}" }
 
